@@ -56,6 +56,8 @@ public class QuestionBankService {
     // Bookmark flags are applied per user after reading the cached page.
     private final Map<String, CachedSearch> searchCache = new java.util.concurrent.ConcurrentHashMap<>();
     private record CachedSearch(Dtos.PaperPageDto page, long expiresAt) {}
+    private final Map<Long, CachedBookmarks> bookmarkCache = new java.util.concurrent.ConcurrentHashMap<>();
+    private record CachedBookmarks(Set<Long> ids, long expiresAt) {}
 
     public QuestionBankService(QuestionPaperRepository papers, BankQuestionRepository questions,
                                QuizAttemptRepository attempts, PaperBookmarkRepository bookmarks,
@@ -178,7 +180,7 @@ public class QuestionBankService {
                                           Integer year, String subject, String sort, Boolean bookmarkedOnly,
                                           String board, Integer page, Integer size, String subjectCode,
                                           String session, String regulation) {
-        auth.requireStudent(userId);
+        // JwtAuthFilter already validated the account (with a short cache).
         int pg0 = page == null || page < 0 ? 0 : page;
         int sz0 = size == null || size < 1 ? 20 : Math.min(size, 100);
         String cacheKey = String.join("|", String.valueOf(q), String.valueOf(level),
@@ -334,8 +336,12 @@ public class QuestionBankService {
     /* ---------------- Bookmarks & recently viewed (Section 2) ---------------- */
 
     private Set<Long> bookmarkedIds(Long userId) {
-        return bookmarks.findByUserIdOrderByCreatedAtDesc(userId).stream()
+        CachedBookmarks cached = bookmarkCache.get(userId);
+        if (cached != null && cached.expiresAt() > System.currentTimeMillis()) return cached.ids();
+        Set<Long> ids = bookmarks.findByUserIdOrderByCreatedAtDesc(userId).stream()
                 .map(b -> b.getPaper().getId()).collect(Collectors.toSet());
+        bookmarkCache.put(userId, new CachedBookmarks(ids, System.currentTimeMillis() + 60_000));
+        return ids;
     }
 
     /** Toggle a bookmark on a paper the user can see. Own-only. */
@@ -343,6 +349,7 @@ public class QuestionBankService {
     public Dtos.BookmarkToggleDto toggleBookmark(Long userId, Long paperId) {
         Student user = auth.requireStudent(userId);
         QuestionPaper p = visiblePaper(userId, paperId);
+        bookmarkCache.remove(userId);
         Optional<PaperBookmark> existing = bookmarks.findByUserIdAndPaperId(userId, paperId);
         if (existing.isPresent()) {
             bookmarks.delete(existing.get());

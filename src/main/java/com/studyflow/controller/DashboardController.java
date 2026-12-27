@@ -33,8 +33,6 @@ public class DashboardController {
     @GetMapping("/bootstrap")
     public Dtos.BootstrapDto bootstrap() {
         Long studentId = JwtAuthFilter.currentStudentId();
-        return new Dtos.BootstrapDto(subjects.list(studentId),
-                tasks.list(studentId, null, null, null, null, "due"),
-                dashboard.dashboard(studentId));
+        return dashboard.bootstrap(studentId);
     }
 }

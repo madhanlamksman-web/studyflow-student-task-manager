@@ -31,9 +31,33 @@ public class DashboardService {
     }
 
     @Transactional(readOnly = true)
-    public Dtos.DashboardDto dashboard(Long studentId) {
+    public Dtos.BootstrapDto bootstrap(Long studentId) {
         LocalDate today = LocalDate.now();
         List<Task> all = tasks.findByStudentIdOrderByDueDateAsc(studentId);
+        List<Subject> subjectList = subjects.findByStudentIdOrderByNameAsc(studentId);
+        Map<Long, List<Task>> bySubject = all.stream()
+                .collect(Collectors.groupingBy(t -> t.getSubject().getId()));
+        List<Dtos.SubjectDto> subjectDtos = subjectList.stream().map(subject -> {
+            List<Task> subjectTasks = bySubject.getOrDefault(subject.getId(), List.of());
+            long done = subjectTasks.stream()
+                    .filter(t -> t.getStatus() == Task.Status.COMPLETED).count();
+            return Dtos.SubjectDto.from(subject, subjectTasks.size(), done);
+        }).toList();
+        List<Dtos.TaskDto> taskDtos = all.stream()
+                .map(t -> Dtos.TaskDto.from(t, today)).toList();
+        return new Dtos.BootstrapDto(subjectDtos, taskDtos,
+                dashboard(studentId, all, subjectList, today));
+    }
+
+    @Transactional(readOnly = true)
+    public Dtos.DashboardDto dashboard(Long studentId) {
+        LocalDate today = LocalDate.now();
+        return dashboard(studentId, tasks.findByStudentIdOrderByDueDateAsc(studentId),
+                subjects.findByStudentIdOrderByNameAsc(studentId), today);
+    }
+
+    private Dtos.DashboardDto dashboard(Long studentId, List<Task> all,
+                                        List<Subject> subjectList, LocalDate today) {
 
         long total = all.size();
         long completed = all.stream().filter(t -> t.getStatus() == Task.Status.COMPLETED).count();
@@ -53,8 +77,7 @@ public class DashboardService {
 
         Map<Long, List<Task>> bySubject = all.stream()
                 .collect(Collectors.groupingBy(t -> t.getSubject().getId()));
-        List<Dtos.SubjectProgress> subjectProgress = subjects
-                .findByStudentIdOrderByNameAsc(studentId).stream()
+        List<Dtos.SubjectProgress> subjectProgress = subjectList.stream()
                 .map((Subject subject) -> {
                     List<Task> subjectTasks = bySubject.getOrDefault(subject.getId(), List.of());
                     long done = subjectTasks.stream()
