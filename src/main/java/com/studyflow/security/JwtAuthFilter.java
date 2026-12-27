@@ -12,6 +12,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Reads "Authorization: Bearer <token>" on every request.
@@ -23,6 +25,10 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
     private final com.studyflow.repository.StudentRepository students;
+    // Short cache avoids one far-away database round trip on every API call.
+    // Deleted accounts are evicted by AccountDeletionService; max stale time is 2 minutes.
+    private static final Map<Long, Long> EXISTS_CACHE = new ConcurrentHashMap<>();
+    private static final long EXISTS_TTL_MS = 120_000;
 
     public JwtAuthFilter(JwtService jwtService,
                          com.studyflow.repository.StudentRepository students) {
@@ -39,7 +45,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             // A valid signature is not enough: the account must still exist,
             // so tokens of deleted/nonexistent users are rejected (401).
             jwtService.verify(header.substring(7))
-                    .filter(students::existsById)
+                    .filter(this::accountExists)
                     .ifPresent(studentId -> {
                 var auth = new UsernamePasswordAuthenticationToken(
                         studentId, null, List.of(new SimpleGrantedAuthority("ROLE_STUDENT")));
@@ -47,6 +53,24 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             });
         }
         chain.doFilter(request, response);
+    }
+
+    private boolean accountExists(Long studentId) {
+        long now = System.currentTimeMillis();
+        Long until = EXISTS_CACHE.get(studentId);
+        if (until != null && until > now) return true;
+        boolean exists = students.existsById(studentId);
+        if (exists) {
+            if (EXISTS_CACHE.size() > 1000) EXISTS_CACHE.clear();
+            EXISTS_CACHE.put(studentId, now + EXISTS_TTL_MS);
+        } else {
+            EXISTS_CACHE.remove(studentId);
+        }
+        return exists;
+    }
+
+    public static void evictAccount(Long studentId) {
+        EXISTS_CACHE.remove(studentId);
     }
 
     /** The logged-in student's id. Only call from authenticated endpoints. */

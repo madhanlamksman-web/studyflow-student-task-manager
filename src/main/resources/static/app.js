@@ -142,15 +142,17 @@ async function api(path, options = {}) {
 }
 
 async function refreshAll() {
-  const [subjects, tasks, dashboard] = await Promise.all([
-    api('/api/subjects'),
-    api('/api/tasks?sort=due'),
-    api('/api/dashboard')
-  ]);
-  state.subjects = subjects;
-  state.tasks = tasks;
-  state.dashboard = dashboard;
-  await loadVisibleTasks();
+  const data = await api('/api/bootstrap');
+  state.subjects = data.subjects;
+  state.tasks = data.tasks;
+  state.dashboard = data.dashboard;
+  if (!state.filters.search && state.filters.status === 'all' &&
+      state.filters.subjectId === 'all' && state.filters.priority === 'all' &&
+      state.filters.sort === 'due') {
+    state.visibleTasks = data.tasks;
+  } else {
+    await loadVisibleTasks();
+  }
   render();
   loadNotifications().catch(() => {});
 }

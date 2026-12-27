@@ -112,6 +112,7 @@ public class AccountDeletionService {
         em.flush();
         em.clear();
         students.deleteById(id);
+        com.studyflow.security.JwtAuthFilter.evictAccount(id);
     }
 
     private void delete(String jpql, Long id, String email) {

@@ -125,6 +125,10 @@ public final class Dtos {
             List<DayCount> last7Days) {
     }
 
+    public record BootstrapDto(List<SubjectDto> subjects, List<TaskDto> tasks,
+                               DashboardDto dashboard) {
+    }
+
     public record MessageResponse(String message) {
     }
 

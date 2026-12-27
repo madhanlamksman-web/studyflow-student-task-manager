@@ -52,6 +52,10 @@ public class QuestionBankService {
     private final AiService ai;
     private final OcrUsageLimiter ocrLimiter;
     private final ObjectMapper json;
+    // Repeated paper searches are common; cache metadata pages for 3 minutes.
+    // Bookmark flags are applied per user after reading the cached page.
+    private final Map<String, CachedSearch> searchCache = new java.util.concurrent.ConcurrentHashMap<>();
+    private record CachedSearch(Dtos.PaperPageDto page, long expiresAt) {}
 
     public QuestionBankService(QuestionPaperRepository papers, BankQuestionRepository questions,
                                QuizAttemptRepository attempts, PaperBookmarkRepository bookmarks,
@@ -141,7 +145,9 @@ public class QuestionBankService {
         boolean trusted = user.getRole() == Student.Role.TEACHER || user.getRole() == Student.Role.ADMIN;
         p.setVerified(trusted);
         p.setStatus(trusted ? QuestionPaper.Status.APPROVED : QuestionPaper.Status.PENDING);
-        return toDto(papers.save(p));
+        Dtos.PaperDto saved = toDto(papers.save(p));
+        clearSearchCache();
+        return saved;
     }
 
     /** Session dropdown -> title words. APR_MAY matches Apr/April/May titles,
@@ -173,6 +179,24 @@ public class QuestionBankService {
                                           String board, Integer page, Integer size, String subjectCode,
                                           String session, String regulation) {
         auth.requireStudent(userId);
+        int pg0 = page == null || page < 0 ? 0 : page;
+        int sz0 = size == null || size < 1 ? 20 : Math.min(size, 100);
+        String cacheKey = String.join("|", String.valueOf(q), String.valueOf(level),
+                String.valueOf(classLevel), String.valueOf(department), String.valueOf(semester),
+                String.valueOf(examType), String.valueOf(year), String.valueOf(subject),
+                String.valueOf(sort), String.valueOf(board), String.valueOf(subjectCode),
+                String.valueOf(session), String.valueOf(regulation),
+                String.valueOf(pg0), String.valueOf(sz0));
+        if (!Boolean.TRUE.equals(bookmarkedOnly)) {
+            CachedSearch cached = searchCache.get(cacheKey);
+            if (cached != null && cached.expiresAt() > System.currentTimeMillis()) {
+                Set<Long> markedCached = bookmarkedIds(userId);
+                List<Dtos.PaperDto> papersCached = cached.page().papers().stream()
+                        .map(paper -> withBookmark(paper, markedCached.contains(paper.id()))).toList();
+                return new Dtos.PaperPageDto(papersCached, cached.page().total(),
+                        cached.page().page(), cached.page().size(), cached.page().totalPages());
+            }
+        }
         String[] sess = sessionPattern(session);
         List<QuestionPaperRepository.PaperSummary> found = papers.search(QuestionPaper.Status.APPROVED,
                 blankToNull(q), level == null ? null : normLevel(level), classLevel,
@@ -191,15 +215,36 @@ public class QuestionBankService {
         List<QuestionPaperRepository.PaperSummary> all = found.stream()
                 .filter(paper -> !Boolean.TRUE.equals(bookmarkedOnly) || marked.contains(paper.getId()))
                 .sorted(cmp).toList();
-        int pg = page == null || page < 0 ? 0 : page;
-        int sz = size == null || size < 1 ? 20 : Math.min(size, 100);
+        int pg = pg0;
+        int sz = sz0;
         int from = Math.min(pg * sz, all.size());
         int to = Math.min(from + sz, all.size());
         int totalPages = (int) Math.ceil((double) all.size() / sz);
-        return new Dtos.PaperPageDto(
+        Dtos.PaperPageDto result = new Dtos.PaperPageDto(
                 all.subList(from, to).stream().map(paper -> toDto(paper, marked, null)).toList(),
                 all.size(), pg, sz, totalPages);
+        if (!Boolean.TRUE.equals(bookmarkedOnly)) {
+            if (searchCache.size() > 200) searchCache.clear();
+            Dtos.PaperPageDto cachePage = new Dtos.PaperPageDto(
+                    result.papers().stream().map(paper -> withBookmark(paper, false)).toList(),
+                    result.total(), result.page(), result.size(), result.totalPages());
+            searchCache.put(cacheKey, new CachedSearch(cachePage,
+                    System.currentTimeMillis() + 180_000));
+        }
+        return result;
     }
+
+    private static Dtos.PaperDto withBookmark(Dtos.PaperDto p, boolean bookmarked) {
+        return new Dtos.PaperDto(p.id(), p.title(), p.academicLevel(), p.institution(),
+                p.department(), p.classLevel(), p.course(), p.semester(), p.subject(),
+                p.subjectCode(), p.examType(), p.year(), p.fileName(), p.contentType(),
+                p.sizeBytes(), p.uploadedByName(), p.uploadedById(), p.verified(), p.status(),
+                p.downloadCount(), p.viewCount(), p.createdAt(), p.extractionStatus(),
+                p.pageEstimate(), bookmarked, p.lastViewedAt(), p.board(), p.sourceUrl(),
+                p.regulation());
+    }
+
+    public void clearSearchCache() { searchCache.clear(); }
 
     /* ---------------- Report incorrect paper (QB audit) ---------------- */
 
@@ -283,6 +328,7 @@ public class QuestionBankService {
         viewHistory.deleteByPaperId(paperId);
         reports.deleteByPaperId(paperId);
         papers.delete(p);
+        clearSearchCache();
     }
 
     /* ---------------- Bookmarks & recently viewed (Section 2) ---------------- */
