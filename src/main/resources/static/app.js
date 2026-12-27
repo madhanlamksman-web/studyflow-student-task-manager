@@ -625,6 +625,30 @@ function setAiPhoto(file) {
   preview.hidden = false;
 }
 
+/* AI Question Paper Finder cards inside the AI answer. All paper fields
+   are escaped; Open Paper reuses the Question Bank view route through
+   the global data-qb-view click handler. */
+function aiPaperCardsHtml(papers) {
+  if (!Array.isArray(papers) || !papers.length) return '';
+  return '<div class="ai-paper-cards">' + papers.map((p) => {
+    const where = p.academicLevel === 'SCHOOL'
+      ? 'School' + (p.classLevel ? ' · Class ' + p.classLevel : '')
+        + (p.board ? ' · ' + escapeHtml(p.board) : '')
+      : 'College' + (p.department ? ' · ' + escapeHtml(p.department) : '')
+        + (p.semester ? ' · Sem ' + p.semester : '')
+        + (p.regulation ? ' · ' + escapeHtml(p.regulation) : '');
+    return `<article class="ai-paper-card" data-qb-card="${p.id}" title="Tap to open this paper">
+      <h3>${escapeHtml(p.title)}</h3>
+      <div class="qb-meta"><strong>${escapeHtml(p.subject)}</strong>${p.subjectCode ? ' (' + escapeHtml(p.subjectCode) + ')' : ''} · ${escapeHtml(p.examType || '')} · ${p.year}</div>
+      <div class="qb-meta">${where}${p.institution ? ' · ' + escapeHtml(p.institution) : ''}</div>
+      <div class="qb-actions">
+        <button type="button" data-qb-view="${p.id}">Open Paper</button>
+        <button type="button" data-qb-download="${p.id}">⬇ Download</button>
+      </div>
+    </article>`;
+  }).join('') + '</div>';
+}
+
 async function askAi() {
   const question = $('aiQuestion').value.trim();
   if (!question && !aiPhotoFile) {
@@ -652,7 +676,7 @@ async function askAi() {
       });
     }
     const box = $('aiAnswer');
-    box.innerHTML = aiTextHtml(data.answer);
+    box.innerHTML = aiTextHtml(data.answer) + aiPaperCardsHtml(data.papers);
     box.hidden = false;
     $('aiSpeakActions').hidden = false;
     $('aiReportForm').hidden = true;

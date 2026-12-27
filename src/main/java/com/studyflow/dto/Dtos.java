@@ -141,8 +141,20 @@ public final class Dtos {
             @Size(max = 8000) String previousAnswer) {
     }
 
-    /** aiPowered=false means the rule-based fallback answered (no AI key configured). */
-    public record AiAskResponse(String answer, boolean aiPowered) {
+    /** One Question Bank paper shown as a card inside the AI chat answer. */
+    public record AiPaperCard(Long id, String title, String subject, String subjectCode,
+                              String academicLevel, Integer classLevel, String board,
+                              String department, Integer semester, int year, String examType,
+                              String institution, String regulation) {
+    }
+
+    /** aiPowered=false means the rule-based fallback answered (no AI key configured).
+     *  papers is non-empty only for AI Question Paper Finder answers. */
+    public record AiAskResponse(String answer, boolean aiPowered,
+                                java.util.List<AiPaperCard> papers, boolean paperSearch) {
+        public AiAskResponse(String answer, boolean aiPowered) {
+            this(answer, aiPowered, java.util.List.of(), false);
+        }
     }
 
     public record AiStudyPlanRequest(

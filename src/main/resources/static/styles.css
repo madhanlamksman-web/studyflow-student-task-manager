@@ -447,6 +447,13 @@ body.dark .pill.low { background: #12351f; color: #bbf7d0; }
 .ai-output p:last-child { margin-bottom: 0; }
 .ai-output ul { margin: 0 0 .7rem; padding-left: 1.2rem; display: grid; gap: .35rem; }
 .ai-output ul:last-child { margin-bottom: 0; }
+.ai-paper-cards { display: grid; gap: .8rem; margin-top: .9rem; }
+.ai-paper-card { background: var(--surface); border: 1.5px solid var(--primary);
+  border-radius: 14px; padding: .9rem 1rem; cursor: pointer; }
+.ai-paper-card h3 { margin: 0 0 .35rem; font-size: 1rem; }
+.ai-paper-card .qb-meta { font-size: .88rem; opacity: .9; }
+.ai-paper-card .qb-actions { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .6rem; }
+.ai-paper-card .qb-actions button { min-height: 44px; }
 .btn:disabled { opacity: .65; cursor: wait; transform: none; }
 .voice-lang { display: inline-flex; align-items: center; gap: .4rem; font-size: .9rem; }
 .voice-lang select { min-height: 44px; border-radius: 10px; padding: 0 .5rem; }

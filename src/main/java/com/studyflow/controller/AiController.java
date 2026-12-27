@@ -7,6 +7,7 @@ import com.studyflow.model.Student;
 import com.studyflow.repository.AiContentReportRepository;
 import com.studyflow.repository.StudentRepository;
 import com.studyflow.service.AiService;
+import com.studyflow.service.PaperFinderService;
 import com.studyflow.exception.ApiExceptions;
 import java.util.List;
 import java.util.Set;
@@ -32,14 +33,16 @@ import java.io.IOException;
 public class AiController {
 
     private final AiService ai;
+    private final PaperFinderService paperFinder;
     private final AiContentReportRepository reports;
     private final StudentRepository students;
     private static final Set<String> REPORT_REASONS = Set.of(
             "OFFENSIVE", "WRONG", "UNSAFE", "PRIVATE", "OTHER");
 
     public AiController(AiService ai, AiContentReportRepository reports,
-                        StudentRepository students) {
+                        StudentRepository students, PaperFinderService paperFinder) {
         this.ai = ai;
+        this.paperFinder = paperFinder;
         this.reports = reports;
         this.students = students;
     }
@@ -81,9 +84,14 @@ public class AiController {
                 r.getDetails(), r.getQuestion(), r.getAnswer(), r.getStatus().name(), r.getCreatedAt());
     }
 
-    /** AI Study Assistant — ask a doubt, get an answer in simple English. */
+    /** AI Study Assistant — ask a doubt, get an answer in simple English.
+     *  A clear question-paper request ("I want CS3451 question paper") is
+     *  answered from the real Question Bank with paper cards and does not
+     *  consume the daily AI question quota. */
     @PostMapping("/ask")
     public Dtos.AiAskResponse ask(@Valid @RequestBody Dtos.AiAskRequest request) {
+        Dtos.AiAskResponse paper = paperFinder.find(request.question());
+        if (paper != null) return paper;
         return ai.ask(JwtAuthFilter.currentStudentId(), request.question(),
                 request.previousQuestion(), request.previousAnswer());
     }
