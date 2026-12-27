@@ -114,6 +114,11 @@ class AiPaperFinderTest {
         JsonNode none = ask(student, "I want ZZ9999 question paper");
         assertThat(none.get("paperSearch").asBoolean()).isTrue();
         assertThat(none.get("answer").asText()).contains("not available");
+        // Similar papers for an unknown code must share the code prefix,
+        // never random papers whose title merely contains those letters.
+        none.get("papers").forEach(p -> assertThat(
+                p.get("subjectCode").isNull() ? "" : p.get("subjectCode").asText())
+                .startsWith("ZZ"));
 
         JsonNode normal = ask(student, "Explain what a Java class is");
         assertThat(normal.get("paperSearch").asBoolean()).isFalse();

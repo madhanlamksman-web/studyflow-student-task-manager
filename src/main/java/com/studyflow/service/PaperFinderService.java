@@ -235,9 +235,15 @@ public class PaperFinderService {
         if (p.code() != null) {
             String prefix = p.code().replaceAll("[0-9].*$", "");
             if (prefix.length() >= 2) {
+                // subjectCode search also matches titles, so keep only papers
+                // whose real subject code starts with the same letters
+                // (otherwise "CS" would match "Physics").
                 result = new ArrayList<>(papers.search(QuestionPaper.Status.APPROVED,
                         null, null, null, null, null, null, null, null, null,
-                        prefix, null, null, null));
+                        prefix, null, null, null).stream()
+                        .filter(s -> s.getSubjectCode() != null
+                                && s.getSubjectCode().toUpperCase(Locale.ROOT).startsWith(prefix))
+                        .toList());
             }
         } else if (p.classLevel() != null) {
             result = new ArrayList<>(papers.search(QuestionPaper.Status.APPROVED,
