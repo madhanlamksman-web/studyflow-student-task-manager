@@ -37,5 +37,11 @@ class UiPolishTest {
         // Destructive dialogs do not close on backdrop click.
         assertThat(js).doesNotContain(
                 "['modalBackdrop', 'confirmBackdrop'");
+
+        // Login failure must stay visible: finally must not call
+        // setAuthMode (it clears authError), and a stale token must
+        // not turn a login 401 into a silent session-expired loop.
+        assertThat(js).contains("publicAuth")
+                .doesNotContain("setBusy($('authSubmit'), false); setAuthMode");
     }
 }

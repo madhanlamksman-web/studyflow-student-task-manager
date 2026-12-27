@@ -143,16 +143,20 @@ function setLoading(on) {
 
 async function api(path, options = {}) {
   setLoading(true);
+  const publicAuth = path.startsWith('/api/auth/login')
+    || path.startsWith('/api/auth/register')
+    || path.startsWith('/api/auth/forgot-password')
+    || path.startsWith('/api/auth/reset-password');
   try {
     const response = await fetch(path, {
       ...options,
       headers: {
         'Content-Type': 'application/json',
-        ...(state.token ? { Authorization: `Bearer ${state.token}` } : {}),
+        ...(!publicAuth && state.token ? { Authorization: `Bearer ${state.token}` } : {}),
         ...(options.headers || {})
       }
     });
-    if (response.status === 401 && state.token) {
+    if (response.status === 401 && state.token && !publicAuth) {
       // Token expired or invalid — back to the login screen.
       clearSession();
       showAuth('Your session expired. Please log in again.');
@@ -921,7 +925,7 @@ async function handleAuthSubmit(event) {
       : `Welcome back, ${data.student.name}!`);
   } catch (error) {
     $('authError').textContent = error.message;
-  } finally { setBusy($('authSubmit'), false); setAuthMode(state.authMode); }
+  } finally { setBusy($('authSubmit'), false); }
 }
 
 async function deleteMyAccount() {
