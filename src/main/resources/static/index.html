@@ -363,6 +363,26 @@
               <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/></svg>
               Stop
             </button>
+            <button class="btn btn-ghost" id="aiReportBtn" type="button">Report AI answer</button>
+          </div>
+          <div id="aiReportForm" hidden>
+            <label>Why are you reporting this answer?
+              <select id="aiReportReason">
+                <option value="OFFENSIVE">Offensive or hurtful</option>
+                <option value="WRONG">Wrong information</option>
+                <option value="UNSAFE">Unsafe advice</option>
+                <option value="PRIVATE">Private information</option>
+                <option value="OTHER">Other</option>
+              </select>
+            </label>
+            <label>Details (optional)
+              <textarea id="aiReportDetails" rows="2" maxlength="500"></textarea>
+            </label>
+            <p class="muted">Your question and this AI answer will be sent to the StudyFlow admin for review.</p>
+            <div class="ai-actions">
+              <button class="btn btn-primary" id="aiReportSubmitBtn" type="button">Send report</button>
+              <button class="btn btn-ghost" id="aiReportCancelBtn" type="button">Cancel</button>
+            </div>
           </div>
         </article>
 

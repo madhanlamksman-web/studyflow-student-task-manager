@@ -399,6 +399,15 @@ public final class Dtos {
             @jakarta.validation.constraints.Size(max = 500) String reason) {
     }
 
+    public record AiReportRequest(
+            @jakarta.validation.constraints.NotBlank(message = "Please choose a reason")
+            @jakarta.validation.constraints.Size(max = 40) String reason,
+            @jakarta.validation.constraints.Size(max = 500) String details,
+            @jakarta.validation.constraints.Size(max = 1000) String question,
+            @jakarta.validation.constraints.NotBlank(message = "No AI answer to report")
+            @jakarta.validation.constraints.Size(max = 4000) String answer) {}
+    public record AiReportDto(Long id, String reportedByName, String reason, String details,
+                              String question, String answer, String status, Instant createdAt) {}
     public record PaperReportDto(Long id, Long paperId, String paperTitle,
                                  String reportedByName, String reason, String status,
                                  Instant createdAt) {

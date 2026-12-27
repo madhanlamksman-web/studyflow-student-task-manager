@@ -2,7 +2,14 @@ package com.studyflow.controller;
 
 import com.studyflow.dto.Dtos;
 import com.studyflow.security.JwtAuthFilter;
+import com.studyflow.model.AiContentReport;
+import com.studyflow.model.Student;
+import com.studyflow.repository.AiContentReportRepository;
+import com.studyflow.repository.StudentRepository;
 import com.studyflow.service.AiService;
+import com.studyflow.exception.ApiExceptions;
+import java.util.List;
+import java.util.Set;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -25,9 +32,53 @@ import java.io.IOException;
 public class AiController {
 
     private final AiService ai;
+    private final AiContentReportRepository reports;
+    private final StudentRepository students;
+    private static final Set<String> REPORT_REASONS = Set.of(
+            "OFFENSIVE", "WRONG", "UNSAFE", "PRIVATE", "OTHER");
 
-    public AiController(AiService ai) {
+    public AiController(AiService ai, AiContentReportRepository reports,
+                        StudentRepository students) {
         this.ai = ai;
+        this.reports = reports;
+        this.students = students;
+    }
+
+    /** Report an AI answer without leaving the app (Play AI-content policy). */
+    @PostMapping("/report")
+    public Dtos.AiReportDto report(@Valid @RequestBody Dtos.AiReportRequest request) {
+        if (!REPORT_REASONS.contains(request.reason())) {
+            throw new ApiExceptions.BadRequest("Please choose a valid reason");
+        }
+        Student reporter = students.findById(JwtAuthFilter.currentStudentId())
+                .orElseThrow(() -> new ApiExceptions.Unauthorized("Please log in again"));
+        AiContentReport report = new AiContentReport();
+        report.setReportedBy(reporter);
+        report.setReason(request.reason());
+        report.setDetails(blankToNull(request.details()));
+        report.setQuestion(blankToNull(request.question()));
+        report.setAnswer(request.answer().trim());
+        return toDto(reports.save(report));
+    }
+
+    /** Admin-only list so reports can be reviewed and used to improve safety. */
+    @GetMapping("/admin/reports")
+    public List<Dtos.AiReportDto> adminReports() {
+        Student current = students.findById(JwtAuthFilter.currentStudentId())
+                .orElseThrow(() -> new ApiExceptions.Unauthorized("Please log in again"));
+        if (current.getRole() != Student.Role.ADMIN) {
+            throw new ApiExceptions.Forbidden("Admin only");
+        }
+        return reports.findAllByOrderByCreatedAtDesc().stream().map(AiController::toDto).toList();
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
+    }
+
+    private static Dtos.AiReportDto toDto(AiContentReport r) {
+        return new Dtos.AiReportDto(r.getId(), r.getReportedBy().getName(), r.getReason(),
+                r.getDetails(), r.getQuestion(), r.getAnswer(), r.getStatus().name(), r.getCreatedAt());
     }
 
     /** AI Study Assistant — ask a doubt, get an answer in simple English. */

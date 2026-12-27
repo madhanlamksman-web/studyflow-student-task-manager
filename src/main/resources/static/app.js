@@ -621,9 +621,28 @@ async function askAi() {
     box.innerHTML = aiTextHtml(data.answer);
     box.hidden = false;
     $('aiSpeakActions').hidden = false;
+    $('aiReportForm').hidden = true;
     showAiBadge('aiAskBadge', data.aiPowered);
     lastAiQuestion = question || 'Explain this photo';
     lastAiAnswer = data.answer;
+  });
+}
+
+async function reportAiAnswer() {
+  if (!lastAiAnswer) { toast('Ask AI first, then report the answer.'); return; }
+  await withAiLoading($('aiReportSubmitBtn'), 'Sending…', async () => {
+    await api('/api/ai/report', {
+      method: 'POST',
+      body: JSON.stringify({
+        reason: $('aiReportReason').value,
+        details: $('aiReportDetails').value.trim() || null,
+        question: (lastAiQuestion || '').slice(0, 1000),
+        answer: lastAiAnswer.slice(0, 4000)
+      })
+    });
+    $('aiReportForm').hidden = true;
+    $('aiReportDetails').value = '';
+    toast('Report sent. Thank you — admin will review it.');
   });
 }
 
@@ -1228,6 +1247,9 @@ function bindEvents() {
   $('aiMicBtn').addEventListener('click', toggleVoiceInput);
   $('aiSpeakBtn').addEventListener('click', speakAiAnswer);
   $('aiStopSpeakBtn').addEventListener('click', stopSpeaking);
+  $('aiReportBtn').addEventListener('click', () => { $('aiReportForm').hidden = false; });
+  $('aiReportCancelBtn').addEventListener('click', () => { $('aiReportForm').hidden = true; });
+  $('aiReportSubmitBtn').addEventListener('click', reportAiAnswer);
   $('aiQuestion').addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) askAi();
   });

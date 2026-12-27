@@ -94,6 +94,7 @@ public class AccountDeletionService {
 
         // 5) Everything personal that belongs only to this account.
         delete("delete from PaperReport r where r.reportedBy.id = :id", id, email);
+        delete("delete from AiContentReport r where r.reportedBy.id = :id", id, email);
         delete("delete from PaperBookmark b where b.user.id = :id", id, email);
         delete("delete from PaperViewHistory h where h.user.id = :id", id, email);
         delete("delete from QuizAttempt q where q.user.id = :id", id, email);
