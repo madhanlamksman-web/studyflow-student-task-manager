@@ -71,7 +71,7 @@
         <p class="form-error" id="resetError" role="alert"></p>
         <button class="btn btn-primary btn-block" type="submit">Set new password</button>
       </form>
-      <p class="hint auth-hint">Your data is private and secure. <button class="link-btn" type="button" id="privacyBtn">Privacy policy</button></p>
+      <p class="hint auth-hint">Your data is private and secure. <a href="/privacy.html">Privacy policy</a> · <a href="/delete-account.html">Delete account</a></p>
     </div>
   </div>
 
@@ -1030,6 +1030,7 @@
       <button type="button" id="moreThemeBtn"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg> Dark / light mode</button>
       <button type="button" id="moreExportBtn"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg> Export tasks</button>
       <button type="button" id="moreLogoutBtn"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg> Log out</button>
+      <button type="button" id="moreDeleteAccountBtn" style="color:var(--danger)">Delete my account</button>
       <button type="button" id="moreCloseBtn">Close</button>
     </div>
   </div>
@@ -1121,7 +1122,26 @@
       <button class="icon-btn" id="closePrivacy" type="button" aria-label="Close">✕</button></div>
       <p class="muted">Your tasks, marks, documents and uploads belong to your account only. Other students cannot open them. Teachers see only their own classes and the students in them. The admin can approve teachers and manage question papers.</p>
       <p class="muted">Passwords are stored safely hashed, never shown. AI questions are sent to the AI service to get your answer; do not type passwords or private secrets into the AI. Question papers uploaded by teachers/admin are shared with all users.</p>
-      <p class="muted">You can delete your own tasks, marks and documents anytime. For account or data removal, contact the admin.</p>
+      <p class="muted">You can delete your own tasks, marks and documents anytime. To delete your whole account and personal data, open More → Delete my account. Full details: <a href="/privacy.html">privacy policy</a> and <a href="/delete-account.html">account deletion</a>.</p>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="deleteAccountBackdrop" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="deleteAccountTitle">
+      <div class="card-head"><h2 id="deleteAccountTitle">Delete my account</h2>
+      <button class="icon-btn" id="closeDeleteAccount" type="button" aria-label="Close">✕</button></div>
+      <p class="muted">This permanently deletes your account, tasks, marks, documents and personal data. It cannot be undone. Question papers you uploaded stay for other students, without your name.</p>
+      <label>Your password
+        <input id="deleteAccountPassword" type="password" autocomplete="current-password" />
+      </label>
+      <label>Type DELETE to confirm
+        <input id="deleteAccountConfirm" type="text" autocomplete="off" />
+      </label>
+      <p class="form-error" id="deleteAccountError"></p>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" id="cancelDeleteAccount" type="button">Keep my account</button>
+        <button class="btn btn-danger" id="confirmDeleteAccount" type="button">Delete my account</button>
+      </div>
     </div>
   </div>
 

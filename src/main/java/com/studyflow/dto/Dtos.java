@@ -53,6 +53,11 @@ public final class Dtos {
     public record AuthResponse(String token, StudentDto student) {
     }
 
+    public record DeleteAccountRequest(
+            @NotBlank(message = "Please enter your password") String password,
+            @NotBlank(message = "Please type DELETE to confirm") String confirmation) {
+    }
+
     /* ---------------- Subjects ---------------- */
 
     public record SubjectRequest(

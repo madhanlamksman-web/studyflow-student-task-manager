@@ -1,7 +1,7 @@
 /* StudyFlow service worker: caches ONLY the static app shell.
    API calls, auth and documents are never cached. */
-const CACHE = 'studyflow-shell-v2';
-const SHELL = ['/', '/index.html', '/styles.css', '/app.js', '/favicon.svg', '/icon.svg', '/manifest.json'];
+const CACHE = 'studyflow-shell-v3';
+const SHELL = ['/', '/index.html', '/styles.css', '/app.js', '/favicon.svg', '/icon.svg', '/icon-192.png', '/icon-512.png', '/manifest.json', '/privacy.html', '/delete-account.html'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting()));

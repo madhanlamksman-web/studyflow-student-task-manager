@@ -47,7 +47,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         // The website itself and the login/register endpoints are public.
                         .requestMatchers("/", "/index.html", "/styles.css", "/app.js", "/favicon.ico", "/favicon.svg",
-                                "/manifest.json", "/sw.js", "/icon.svg").permitAll()
+                                "/manifest.json", "/sw.js", "/icon.svg", "/icon-192.png", "/icon-512.png",
+                                "/privacy.html", "/delete-account.html").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login",
                                         "/api/auth/forgot-password", "/api/auth/reset-password").permitAll()
                         .requestMatchers("/actuator/health").permitAll()

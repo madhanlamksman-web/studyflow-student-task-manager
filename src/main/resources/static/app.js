@@ -875,6 +875,24 @@ async function handleAuthSubmit(event) {
   } finally { setBusy($('authSubmit'), false); setAuthMode(state.authMode); }
 }
 
+async function deleteMyAccount() {
+  const password = $('deleteAccountPassword').value;
+  const confirmation = $('deleteAccountConfirm').value.trim();
+  $('deleteAccountError').textContent = '';
+  if (!password) { $('deleteAccountError').textContent = 'Please enter your password.'; return; }
+  if (confirmation !== 'DELETE') { $('deleteAccountError').textContent = 'Please type DELETE to confirm.'; return; }
+  try {
+    await api('/api/auth/me', { method: 'DELETE', body: JSON.stringify({ password, confirmation }) });
+    $('deleteAccountBackdrop').hidden = true;
+    clearSession();
+    state.tasks = []; state.visibleTasks = []; state.subjects = []; state.dashboard = null;
+    showAuth();
+    toast('Your account and personal data have been deleted.');
+  } catch (error) {
+    $('deleteAccountError').textContent = error.message;
+  }
+}
+
 async function logout() {
   try { await api('/api/auth/logout', { method: 'POST' }); } catch { /* token is discarded anyway */ }
   clearSession();
@@ -1188,7 +1206,6 @@ function bindEvents() {
 
   $('manageSubjectsBtn').addEventListener('click', openSubjectsModal);
   $('closeSubjects').addEventListener('click', () => { $('subjectsBackdrop').hidden = true; });
-  const privacyBtn = $('privacyBtn'); if (privacyBtn) privacyBtn.addEventListener('click', () => { $('privacyBackdrop').hidden = false; });
   const closePrivacy = $('closePrivacy'); if (closePrivacy) closePrivacy.addEventListener('click', () => { $('privacyBackdrop').hidden = true; });
   $('subjectForm').addEventListener('submit', handleSubjectSubmit);
   $('cancelSubjectEdit').addEventListener('click', resetSubjectForm);
@@ -2215,6 +2232,16 @@ function bindPortalEvents() {
   $('moreLogoutBtn').addEventListener('click', () => {
     $('moreBackdrop').hidden = true; logout();
   });
+  $('moreDeleteAccountBtn').addEventListener('click', () => {
+    $('moreBackdrop').hidden = true;
+    $('deleteAccountPassword').value = '';
+    $('deleteAccountConfirm').value = '';
+    $('deleteAccountError').textContent = '';
+    $('deleteAccountBackdrop').hidden = false;
+  });
+  $('closeDeleteAccount').addEventListener('click', () => { $('deleteAccountBackdrop').hidden = true; });
+  $('cancelDeleteAccount').addEventListener('click', () => { $('deleteAccountBackdrop').hidden = true; });
+  $('confirmDeleteAccount').addEventListener('click', deleteMyAccount);
 
   $('bellBtn').addEventListener('click', async () => {
     $('notificationsCard').hidden = !$('notificationsCard').hidden;

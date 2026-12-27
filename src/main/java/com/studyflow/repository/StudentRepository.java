@@ -9,4 +9,5 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
     Optional<Student> findByEmailIgnoreCase(String email);
     boolean existsByEmailIgnoreCase(String email);
     List<Student> findByRoleOrderByCreatedAtAsc(Student.Role role);
+    long countByRole(Student.Role role);
 }

@@ -2,6 +2,7 @@ package com.studyflow.controller;
 
 import com.studyflow.dto.Dtos;
 import com.studyflow.security.JwtAuthFilter;
+import com.studyflow.service.AccountDeletionService;
 import com.studyflow.service.AuthService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -14,9 +15,11 @@ import org.springframework.web.bind.annotation.*;
 public class AuthController {
 
     private final AuthService auth;
+    private final AccountDeletionService accountDeletion;
 
-    public AuthController(AuthService auth) {
+    public AuthController(AuthService auth, AccountDeletionService accountDeletion) {
         this.auth = auth;
+        this.accountDeletion = accountDeletion;
     }
 
     @PostMapping("/register")
@@ -48,6 +51,14 @@ public class AuthController {
             return forwarded.split(",")[0].trim();
         }
         return http.getRemoteAddr();
+    }
+
+    /** Delete my own account and personal data (password + DELETE confirmation). */
+    @DeleteMapping("/me")
+    public Dtos.MessageResponse deleteMe(@Valid @RequestBody Dtos.DeleteAccountRequest request) {
+        accountDeletion.deleteMyAccount(JwtAuthFilter.currentStudentId(),
+                request.password(), request.confirmation());
+        return new Dtos.MessageResponse("Your account and personal data have been deleted.");
     }
 
     @GetMapping("/me")
