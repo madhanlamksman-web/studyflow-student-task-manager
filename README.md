@@ -340,3 +340,13 @@ and downloadable. Teacher verification and student-upload admin moderation uncha
 - **Login rate limiting:** 5 failed attempts per email+IP → 15-minute lock (429), in-memory (resets on restart), no permanent lockout.
 - **Password reset:** hashed single-use token, 1-hour expiry, anti-enumeration generic response. No email service yet: reset link is written to the server log for the admin to share via a trusted channel.
 - **Paper upload limit:** 10 MB (frontend, backend validation and multipart config aligned; hosting request limit must allow ≥11MB).
+
+
+## Project documents
+
+- [Product Requirements](docs/PRD.md)
+- [Technical Requirements](docs/TRD.md)
+- [App Flow](docs/APP_FLOW.md)
+- [UI/UX Design Brief](docs/UI_UX_DESIGN_BRIEF.md)
+- [Backend Schema](docs/BACKEND_SCHEMA.md)
+- [Implementation Plan](docs/IMPLEMENTATION_PLAN.md)

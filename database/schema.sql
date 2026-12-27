@@ -404,3 +404,16 @@ CREATE TABLE IF NOT EXISTS staged_papers (
   INDEX idx_staged_status (status), INDEX idx_staged_board (board),
   INDEX idx_staged_hash (file_hash)
 );
+
+CREATE TABLE IF NOT EXISTS ai_content_reports (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    reported_by_id BIGINT NOT NULL,
+    reason VARCHAR(40) NOT NULL,
+    details VARCHAR(500),
+    question VARCHAR(1000),
+    answer VARCHAR(4000) NOT NULL,
+    status VARCHAR(20) NOT NULL,
+    created_at TIMESTAMP NOT NULL,
+    INDEX idx_ai_report_status (status),
+    INDEX idx_ai_report_user (reported_by_id)
+);
