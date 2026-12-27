@@ -14,3 +14,6 @@
 - Whole paper card is tappable.
 - Buttons must say the action clearly: Ask AI, Listen, Report AI answer, Delete my account.
 - Errors must be friendly and tell the next step.
+
+- Use real UI component names (Modal, Overlay, Bottom Sheet, Skeleton Screen, Toast). See docs/UI_TERMINOLOGY.md.
+- Paper search shows skeleton cards while loading. Modals close with Escape and return focus to the opener.

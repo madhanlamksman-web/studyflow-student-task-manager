@@ -31,6 +31,34 @@ function setBusy(btn, busy, busyText) {
   else { btn.disabled = false; btn.removeAttribute('aria-busy'); if (btn.dataset.label) btn.innerHTML = btn.dataset.label; }
 }
 
+
+/* Dialog (Modal) + Overlay helpers: focus moves in on open and
+   returns to the opener on close, like a proper modal dialog. */
+const dialogOpeners = {};
+function openDialog(backdropId, focusId) {
+  dialogOpeners[backdropId] = document.activeElement;
+  $(backdropId).hidden = false;
+  const target = focusId ? $(focusId)
+    : $(backdropId).querySelector('input, textarea, select, button');
+  if (target) setTimeout(() => target.focus(), 30);
+}
+function closeDialog(backdropId) {
+  $(backdropId).hidden = true;
+  const opener = dialogOpeners[backdropId];
+  if (opener && document.contains(opener)) opener.focus();
+}
+function closeTopDialog() {
+  // Topmost first. Escape = cancel, so it is safe even for
+  // destructive confirm/delete dialogs.
+  const order = ['deleteAccountBackdrop','confirmBackdrop','moreBackdrop',
+                 'privacyBackdrop','subjectsBackdrop','modalBackdrop'];
+  for (const id of order) {
+    const el = $(id);
+    if (el && !el.hidden) { closeDialog(id); return true; }
+  }
+  return false;
+}
+
 function pad(n) { return String(n).padStart(2, '0'); }
 function toDateStr(date) { return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`; }
 function todayStr() { return toDateStr(new Date()); }
@@ -938,10 +966,9 @@ function openTaskModal(task = null, presetDate = null) {
   $('taskStatus').value = task ? task.status : 'PENDING';
   $('taskNotes').value = task ? (task.description || '') : '';
   $('formError').textContent = '';
-  $('modalBackdrop').hidden = false;
-  setTimeout(() => $('taskTitle').focus(), 30);
+  openDialog('modalBackdrop', 'taskTitle');
 }
-function closeTaskModal() { $('modalBackdrop').hidden = true; }
+function closeTaskModal() { closeDialog('modalBackdrop'); }
 
 async function handleTaskSubmit(event) {
   event.preventDefault();
@@ -988,13 +1015,13 @@ function askConfirm(title, text, buttonLabel, action) {
   $('confirmText').textContent = text;
   $('confirmDelete').textContent = buttonLabel;
   state.confirmAction = action;
-  $('confirmBackdrop').hidden = false;
+  openDialog('confirmBackdrop', 'confirmCancel');
 }
 
 function openSubjectsModal() {
   resetSubjectForm();
   renderSubjectManager();
-  $('subjectsBackdrop').hidden = false;
+  openDialog('subjectsBackdrop', 'subjectName');
 }
 function resetSubjectForm() {
   $('subjectId').value = '';
@@ -1405,20 +1432,17 @@ function bindEvents() {
   });
 
   document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') {
-      closeTaskModal();
-      $('confirmBackdrop').hidden = true;
-      $('subjectsBackdrop').hidden = true;
-    }
+    if (event.key === 'Escape') closeTopDialog();
     if (event.key === 'Enter' && event.target.matches?.('[data-edit-task]')) {
       const task = state.tasks.find((t) => t.id === Number(event.target.dataset.editTask));
       if (task) openTaskModal(task);
     }
   });
 
-  [$('modalBackdrop'), $('confirmBackdrop'), $('subjectsBackdrop'), $('privacyBackdrop')].forEach((backdrop) => {
+  ['modalBackdrop', 'subjectsBackdrop', 'privacyBackdrop'].forEach((id) => {
+    const backdrop = $(id);
     backdrop.addEventListener('click', (event) => {
-      if (event.target === backdrop) backdrop.hidden = true;
+      if (event.target === backdrop) closeDialog(id);
     });
   });
 }
@@ -1540,7 +1564,7 @@ function renderStudentPortal() {
     ${a.fileName ? `<div class="muted"> ${escapeHtml(a.fileName)}</div>` : ''}
     <form class="submit-box" data-submit-assignment="${a.assignmentId}">
       <label>${a.completed ? 'Update your submission' : 'Your answer'}
-        <textarea rows="2" maxlength="5000" placeholder="Write your answer here…" data-submit-text></textarea>
+        <textarea rows="2" maxlength="5000" aria-label="Your answer" data-submit-text></textarea>
       </label>
       <label>Attach file (image/PDF, max 2 MB)
         <input type="file" accept="image/png,image/jpeg,image/webp,application/pdf" data-submit-file />
@@ -1924,12 +1948,12 @@ async function openSubmissions(assignmentId) {
       <label class="check-label">
         <input type="checkbox" data-sub-completed ${s.completed ? 'checked' : ''} /> Completed
       </label>
-      <input type="number" min="0" step="0.5" placeholder="Marks" data-sub-marks
+      <input type="number" min="0" step="0.5" aria-label="Marks" data-sub-marks
         value="${s.marksObtained == null ? '' : s.marksObtained}" aria-label="Marks obtained" />
       ${s.submissionText ? `<div class="feedback-box"><strong>Student answer:</strong> ${escapeHtml(s.submissionText)}</div>` : ''}
       ${s.fileName ? `<button class="small-btn" type="button" data-sub-file="${s.rosterStudentId}"> ${escapeHtml(s.fileName)}</button>` : ''}
       <label style="flex:1;min-width:200px">Feedback
-        <input type="text" maxlength="2000" placeholder="Feedback for the student" data-sub-feedback
+        <input type="text" maxlength="2000" aria-label="Feedback for the student" data-sub-feedback
           value="${escapeHtml(s.feedback || '')}" />
       </label>
     </div>`).join('')
@@ -2236,10 +2260,10 @@ function bindPortalEvents() {
 
   document.querySelectorAll('[data-bottom-view]').forEach((btn) =>
     btn.addEventListener('click', () => switchView(btn.dataset.bottomView)));
-  $('bottomMoreBtn').addEventListener('click', () => { $('moreBackdrop').hidden = false; });
-  $('moreCloseBtn').addEventListener('click', () => { $('moreBackdrop').hidden = true; });
+  $('bottomMoreBtn').addEventListener('click', () => openDialog('moreBackdrop', 'moreCloseBtn'));
+  $('moreCloseBtn').addEventListener('click', () => closeDialog('moreBackdrop'));
   $('moreBackdrop').addEventListener('click', (e) => {
-    if (e.target === $('moreBackdrop')) $('moreBackdrop').hidden = true;
+    if (e.target === $('moreBackdrop')) closeDialog('moreBackdrop');
   });
   document.querySelectorAll('[data-more-view]').forEach((btn) =>
     btn.addEventListener('click', () => {
@@ -2261,10 +2285,10 @@ function bindPortalEvents() {
     $('deleteAccountPassword').value = '';
     $('deleteAccountConfirm').value = '';
     $('deleteAccountError').textContent = '';
-    $('deleteAccountBackdrop').hidden = false;
+    openDialog('deleteAccountBackdrop', 'cancelDeleteAccount');
   });
-  $('closeDeleteAccount').addEventListener('click', () => { $('deleteAccountBackdrop').hidden = true; });
-  $('cancelDeleteAccount').addEventListener('click', () => { $('deleteAccountBackdrop').hidden = true; });
+  $('closeDeleteAccount').addEventListener('click', () => closeDialog('deleteAccountBackdrop'));
+  $('cancelDeleteAccount').addEventListener('click', () => closeDialog('deleteAccountBackdrop'));
   $('confirmDeleteAccount').addEventListener('click', deleteMyAccount);
 
   $('bellBtn').addEventListener('click', async () => {
@@ -2729,6 +2753,15 @@ async function qbOpenFile(id, download) {
   }
 }
 
+
+function qbSkeletonCards() {
+  const card = '<article class="qb-paper skeleton-card" aria-hidden="true">'
+    + '<div class="skeleton-line skeleton-title"></div>'
+    + '<div class="skeleton-line"></div><div class="skeleton-line short"></div>'
+    + '<div class="skeleton-line skeleton-btn"></div></article>';
+  return '<p class="sr-only" role="status">Loading question papers…</p>' + card.repeat(6);
+}
+
 async function loadQbPapers(keepPage, fromSearch) {
   if (!keepPage) qb.page = 0;
   const params = new URLSearchParams();
@@ -2748,7 +2781,18 @@ async function loadQbPapers(keepPage, fromSearch) {
     if ($('qbSession').value) params.set('session', $('qbSession').value);
     if ($('qbRegulation').value) params.set('regulation', $('qbRegulation').value);
   }
-  const result = await api(`/api/question-bank/papers?${params}`);
+  const qbBox = $('qbPapers');
+  qbBox.setAttribute('aria-busy', 'true');
+  qbBox.innerHTML = qbSkeletonCards();
+  let result;
+  try {
+    result = await api(`/api/question-bank/papers?${params}`);
+  } catch (e) {
+    qbBox.setAttribute('aria-busy', 'false');
+    qbBox.innerHTML = '<p class="muted">Could not load papers. Please try again.</p>';
+    throw e;
+  }
+  qbBox.setAttribute('aria-busy', 'false');
   const papers = result.papers || [];
   qb.totalPages = result.totalPages || 0;
   const isR2025 = qb.level === 'COLLEGE' && $('qbRegulation').value === 'Regulation 2025';

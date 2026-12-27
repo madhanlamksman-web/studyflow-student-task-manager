@@ -736,3 +736,21 @@ body.dark .card, body.dark .auth-card { background: var(--surface); }
   .gen-actions, .gen-q-tools { display: none !important; }
   .gen-q-text { border: none; resize: none; }
 }
+
+/* UI polish: Skeleton Screen, Focus Ring, reduced motion */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap; }
+.skeleton-card { pointer-events: none; }
+.skeleton-line { height: 14px; border-radius: 8px; margin: .55rem 0;
+  background: linear-gradient(90deg, var(--surface-2) 25%, var(--border) 50%, var(--surface-2) 75%);
+  background-size: 200% 100%; animation: skeletonShimmer 1.2s ease-in-out infinite; }
+.skeleton-title { height: 20px; width: 82%; }
+.skeleton-line.short { width: 55%; }
+.skeleton-btn { height: 38px; width: 46%; border-radius: 999px; }
+@keyframes skeletonShimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+button, .btn, input, select, textarea, [tabindex] { min-height: 44px; }
+input[type="checkbox"], input[type="radio"], input[type="color"] { min-height: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-line { animation: none; }
+  html { scroll-behavior: auto; }
+}

@@ -348,5 +348,6 @@ and downloadable. Teacher verification and student-upload admin moderation uncha
 - [Technical Requirements](docs/TRD.md)
 - [App Flow](docs/APP_FLOW.md)
 - [UI/UX Design Brief](docs/UI_UX_DESIGN_BRIEF.md)
+- [UI Terminology](docs/UI_TERMINOLOGY.md) — real names for screen parts, for clear AI prompts
 - [Backend Schema](docs/BACKEND_SCHEMA.md)
 - [Implementation Plan](docs/IMPLEMENTATION_PLAN.md)

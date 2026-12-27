@@ -55,10 +55,10 @@
           <input id="authRole" type="hidden" value="STUDENT" />
         </div>
         <label>Email
-          <input id="authEmail" type="email" maxlength="190" autocomplete="email" placeholder="you@college.edu" required />
+          <input id="authEmail" type="email" maxlength="190" autocomplete="email" placeholder="" required />
         </label>
         <label>Password
-          <input id="authPassword" type="password" maxlength="100" autocomplete="current-password" placeholder="At least 8 characters" required />
+          <input id="authPassword" type="password" maxlength="100" autocomplete="current-password" placeholder="" required />
         </label>
         <p class="form-error" id="authError" role="alert"></p>
         <button class="btn btn-primary btn-block" id="authSubmit" type="submit">Log in</button>
@@ -66,7 +66,7 @@
       <p class="hint"><button type="button" class="link-btn" id="forgotPasswordBtn">Forgot password?</button></p>
       <form id="resetForm" hidden>
         <label>New password
-          <input id="resetNewPassword" type="password" maxlength="100" autocomplete="new-password" placeholder="At least 8 characters" required />
+          <input id="resetNewPassword" type="password" maxlength="100" autocomplete="new-password" placeholder="" required />
         </label>
         <p class="form-error" id="resetError" role="alert"></p>
         <button class="btn btn-primary btn-block" type="submit">Set new password</button>
@@ -142,7 +142,7 @@
         <div class="topbar-actions">
           <label class="search-box">
             <span aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span>
-            <input id="globalSearch" type="search" placeholder="Search tasks…" aria-label="Search tasks" />
+            <input id="globalSearch" type="search" placeholder="" aria-label="Search tasks" />
           </label>
           <button class="icon-btn bell-btn" id="bellBtn" type="button" title="Notifications" aria-label="Notifications"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="bell-count" id="bellCount" hidden>0</span></button>
           <button class="btn btn-primary" id="addTaskBtn" type="button"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg> Add task</button>
@@ -207,7 +207,7 @@
         <article class="card filters-card">
           <div class="filters">
             <label>Search
-              <input id="filterSearch" type="search" placeholder="Title, subject, notes…" />
+              <input id="filterSearch" type="search" placeholder="" />
             </label>
             <label>Status
               <select id="filterStatus">
@@ -462,7 +462,7 @@
               <input id="markSemester" type="number" min="1" max="12" value="1" required />
             </label>
             <label>Internal marks
-              <input id="markInternal" type="number" min="0" step="0.5" placeholder="Optional" />
+              <input id="markInternal" type="number" min="0" step="0.5" placeholder="" />
             </label>
             <label>Marks obtained *
               <input id="markObtained" type="number" min="0" step="0.5" required />
@@ -602,7 +602,7 @@
               <input id="rosterClass" type="text" maxlength="60" placeholder="" />
             </label>
             <label>Student email (optional)
-              <input id="rosterEmail" type="email" maxlength="190" placeholder="student@college.edu" />
+              <input id="rosterEmail" type="email" maxlength="190" placeholder="" />
             </label>
             <label>Class (optional)
               <select id="rosterClassSelect"><option value="">No class</option></select>
@@ -703,7 +703,7 @@
               <input id="teacherMarkSemester" type="number" min="1" max="12" value="1" required />
             </label>
             <label>Internal marks
-              <input id="teacherMarkInternal" type="number" min="0" step="0.5" placeholder="Optional" />
+              <input id="teacherMarkInternal" type="number" min="0" step="0.5" placeholder="" />
             </label>
             <label>Marks obtained *
               <input id="teacherMarkObtained" type="number" min="0" step="0.5" required />
@@ -761,7 +761,7 @@
             <div class="portal-form-actions"><button class="btn btn-primary qb-search-btn" id="qbSearchBtn" type="button">Search papers</button></div>
           </article>
           <article class="card" id="qbResultsCard"><div class="card-head"><h2 id="qbResultsHeading">Search results</h2></div>
-          <div id="qbPapers" class="qb-grid"></div>
+          <div id="qbPapers" class="qb-grid" aria-live="polite" aria-busy="false"></div>
           <div class="portal-form-actions" id="qbPager" hidden>
             <button class="btn btn-ghost" id="qbPrevPage" type="button">Previous</button>
             <span class="muted" id="qbPageInfo"></span>
@@ -792,7 +792,7 @@
             <div id="qbReaderOutput" class="ai-output" hidden></div>
             <h3>Extracted questions</h3>
             <div id="qbReaderQuestions" class="mini-list"></div>
-            <label>Follow-up question<input id="qbFollowUp" type="text" maxlength="2000" placeholder="Ask a follow-up about the explained question…" /></label>
+            <label>Follow-up question<input id="qbFollowUp" type="text" maxlength="2000" placeholder="" /></label>
             <details><summary>Full extracted text</summary>
               <pre id="qbReaderText" class="qb-extracted"></pre></details>
           </article>
@@ -803,7 +803,7 @@
                 <label>Title<input id="qbUpTitle" type="text" maxlength="200" placeholder="" /></label>
                 <label>Subject *<input id="qbUpSubject" type="text" maxlength="100" required placeholder="" /></label>
                 <label>Subject code<input id="qbUpCode" type="text" maxlength="40" placeholder="" /></label>
-                <label>Institution<input id="qbUpInstitution" type="text" maxlength="150" placeholder="College / school name" /></label>
+                <label>Institution<input id="qbUpInstitution" type="text" maxlength="150" placeholder="" /></label>
                 <label>Level<select id="qbUpLevel"><option value="COLLEGE">College</option><option value="SCHOOL">School</option></select></label>
                 <label data-qb-up-school hidden>Class (10–12)<input id="qbUpClass" type="number" min="10" max="12" /></label>
                 <label data-qb-up-college>Department<input id="qbUpDept" type="text" maxlength="100" placeholder="" /></label>
@@ -812,7 +812,7 @@
                 <label>Exam type<select id="qbUpExamType"><option value="UNIVERSITY">University</option><option value="INTERNAL">Internal</option><option value="TERM">Term</option><option value="MIDTERM">Midterm</option><option value="ANNUAL">Annual</option><option value="MODEL">Model</option><option value="OTHER">Other</option></select></label>
                 <label>Year *<input id="qbUpYear" type="number" min="1990" max="2100" required /></label>
                 <label data-qb-up-school hidden>Board<select id="qbUpBoard"><option value="">Select board</option><option value="Tamil Nadu State Board">Tamil Nadu State Board</option><option value="CBSE">CBSE</option><option value="ICSE">ICSE</option><option value="Other">Other</option></select></label>
-                <label>Source URL (official link, if any)<input id="qbUpSource" type="url" maxlength="500" placeholder="https://…" /></label>
+                <label>Source URL (official link, if any)<input id="qbUpSource" type="url" maxlength="500" placeholder="" /></label>
                 <label data-qb-up-college>Regulation<input id="qbUpRegulation" type="text" maxlength="60" placeholder="" list="regulationOptions" /></label>
                 <label>PDF / image (max 10 MB) * — text PDF works best for AI Read; scanned papers can use AI OCR Read<input id="qbUpFile" type="file" accept="application/pdf,image/png,image/jpeg,image/webp" required /></label>
               </div>
@@ -826,7 +826,7 @@
         <div class="qb-pane" id="qb-pane-questions" hidden>
           <article class="card">
             <div class="form-grid">
-              <label>Search<input id="qbQSearch" type="search" placeholder="Question, subject, topic…" /></label>
+              <label>Search<input id="qbQSearch" type="search" placeholder="" /></label>
               <label>Subject<input id="qbQSubject" type="text" placeholder="" /></label>
               <label>Difficulty<select id="qbQDifficulty"><option value="">All</option><option value="EASY">Easy</option><option value="MEDIUM">Medium</option><option value="HARD">Hard</option></select></label>
               <label>Type<select id="qbQType"><option value="">All</option><option value="MCQ">MCQ</option><option value="SHORT">Short</option><option value="LONG">Long</option></select></label>
@@ -846,7 +846,7 @@
                 <label>Year<input id="qbAddYear" type="number" min="1990" max="2100" /></label>
               </div>
               <label>Question *<textarea id="qbAddText" rows="3" maxlength="4000" required></textarea></label>
-              <label>Options (MCQ — one per line)<textarea id="qbAddOptions" rows="4" placeholder="Option A&#10;Option B&#10;Option C&#10;Option D"></textarea></label>
+              <label>Options (MCQ — one per line)<textarea id="qbAddOptions" rows="4" placeholder=""></textarea></label>
               <div class="form-grid">
                 <label>Correct answer<input id="qbAddAnswer" type="text" maxlength="2000" /></label>
                 <label>Explanation<input id="qbAddExplanation" type="text" maxlength="4000" /></label>
@@ -886,7 +886,7 @@
               <label>Semester<input id="qbAiSem" type="number" min="1" max="12" /></label>
               <label>Class (school)<input id="qbAiClass" type="number" min="10" max="12" /></label>
             </div>
-            <label>Question to explain<textarea id="qbAiQuestion" rows="3" maxlength="2000" placeholder="Paste any exam question here…"></textarea></label>
+            <label>Question to explain<textarea id="qbAiQuestion" rows="3" maxlength="2000" placeholder=""></textarea></label>
             <div class="portal-form-actions">
               <button class="btn btn-primary" id="qbAiPractice" type="button">Generate practice questions</button>
               <button class="btn btn-ghost" id="qbAiRepeated" type="button">Repeated topics</button>
@@ -915,8 +915,8 @@
               <label id="genCustomWrap" hidden>Custom count<input id="genCountCustom" type="number" min="1" max="50" value="10" /></label>
               <label>Question type<select id="genType"><option value="MIXED">Mixed</option><option value="MCQ">MCQ</option><option value="2">2-mark</option><option value="5">5-mark</option><option value="10">10-mark</option><option value="13">13-mark</option><option value="15">15-mark</option></select></label>
               <label>Paper length<select id="genLength"><option value="SHORT">Short</option><option value="MEDIUM" selected>Medium</option><option value="FULL">Full-length</option></select></label>
-              <label>Marks per question<input id="genMarksEach" type="number" min="1" max="100" placeholder="auto" /></label>
-              <label>Or total marks<input id="genTotalMarks" type="number" min="1" max="1000" placeholder="auto" /></label>
+              <label>Marks per question<input id="genMarksEach" type="number" min="1" max="100" placeholder="" /></label>
+              <label>Or total marks<input id="genTotalMarks" type="number" min="1" max="1000" placeholder="" /></label>
             </div>
             <div class="portal-form-actions">
               <button class="btn btn-primary" id="genGenerate" type="button">Generate paper</button>
@@ -1014,7 +1014,7 @@
               <option>NEEDS_REVIEW</option><option>DUPLICATE</option><option>FAILED</option>
               <option>APPROVED_IMPORTED</option><option>REJECTED</option>
             </select>
-            <input id="collectorSearch" type="search" placeholder="Search subject/title" aria-label="Search staged papers">
+            <input id="collectorSearch" type="search" placeholder="" aria-label="Search staged papers">
             <button class="small-btn" type="button" id="collectorRefreshBtn">Refresh</button>
           </div>
           <div id="collectorProbeBox" class="mini-list"></div>
@@ -1089,7 +1089,7 @@
           </label>
         </div>
         <label>Notes
-          <textarea id="taskNotes" rows="3" maxlength="500" placeholder="Anything helpful — chapter, page numbers, links…"></textarea>
+          <textarea id="taskNotes" rows="3" maxlength="500" placeholder=""></textarea>
         </label>
         <p class="form-error" id="formError" role="alert"></p>
         <div class="modal-actions">
