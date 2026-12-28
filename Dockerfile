@@ -2,16 +2,22 @@
 FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /app
 COPY pom.xml .
-# Retry once: Maven Central downloads occasionally fail on the free
-# builder, which previously failed whole deploys for good commits.
-RUN mvn -DskipTests dependency:go-offline || mvn -DskipTests dependency:go-offline
 COPY src ./src
 # Generate PWA PNG icons (192/512) from the icon design at build time,
 # so they exist in the deployed app even though binary files are not
 # carried by the text-only GitHub snapshot upload.
 COPY scripts/GenerateIcons.java ./scripts/GenerateIcons.java
 RUN java scripts/GenerateIcons.java src/main/resources/static
-RUN mvn -DskipTests package || mvn -DskipTests package
+# No dependency:go-offline step: it downloads every plugin/dependency
+# up front and repeatedly failed whole Render deploys (Singapore)
+# when Maven Central downloads flaked, even for good commits.
+# A single package run downloads only what the build needs; retry
+# with a pause so a transient network failure does not kill deploy.
+RUN for i in 1 2 3; do \
+      mvn -B -DskipTests package && break; \
+      if [ "$i" = "3" ]; then echo "Maven build failed after 3 attempts"; exit 1; fi; \
+      echo "Maven attempt $i failed, retrying in 15s..."; sleep 15; \
+    done
 
 # ---- Run stage: small JRE image ----
 FROM eclipse-temurin:21-jre
