@@ -418,7 +418,7 @@ class StudyFlowApiTest {
 
         // Document upload / list / download / delete
         MockMultipartFile file = new MockMultipartFile(
-                "file", "marksheet.png", "image/png", new byte[]{1, 2, 3, 4});
+                "file", "marksheet.png", "image/png", new byte[]{(byte)0x89,'P','N','G',13,10,26,10,0,0,0,0});
         MvcResult uploaded = mvc.perform(multipart("/api/student/documents")
                         .file(file).param("name", "Semester 1 marksheet")
                         .header("Authorization", auth))
@@ -668,7 +668,7 @@ class StudyFlowApiTest {
                 .get("id").asLong();
 
         MockMultipartFile answerFile = new MockMultipartFile(
-                "file", "answer.png", "image/png", new byte[]{5, 6, 7});
+                "file", "answer.png", "image/png", new byte[]{(byte)0x89,'P','N','G',13,10,26,10,0,0,0,0});
         mvc.perform(multipart("/api/student/assignments/" + assignmentId + "/submit")
                         .file(answerFile).param("text", "1NF removes repeating groups.")
                         .header("Authorization", studentAuth))
@@ -848,7 +848,7 @@ class StudyFlowApiTest {
 
         // Document privacy: other student AND teacher cannot download
         MockMultipartFile file = new MockMultipartFile(
-                "file", "marksheet.png", "image/png", new byte[]{1, 2, 3});
+                "file", "marksheet.png", "image/png", new byte[]{(byte)0x89,'P','N','G',13,10,26,10,0,0,0,0});
         MvcResult uploaded = mvc.perform(multipart("/api/student/documents")
                         .file(file).param("name", "Private marksheet")
                         .header("Authorization", studentAuth))
@@ -1218,7 +1218,7 @@ class StudyFlowApiTest {
 
         // Corrupt PDF -> FAILED status, paper still stored
         MockMultipartFile corrupt = new MockMultipartFile("file", "bad.pdf",
-                "application/pdf", "not a pdf at all".getBytes());
+                "application/pdf", "%PDF-1.4 corrupt content no objects".getBytes());
         mvc.perform(multipart("/api/question-bank/papers").file(corrupt)
                         .param("academicLevel", "COLLEGE").param("subject", "DBMSReader")
                         .param("examType", "MODEL").param("year", "2025")

@@ -30,7 +30,7 @@ import java.util.Optional;
 public class JwtService {
 
     private static final Logger log = LoggerFactory.getLogger(JwtService.class);
-    private static final long TOKEN_LIFETIME_SECONDS = 7 * 24 * 60 * 60; // 7 days
+    private static final long TOKEN_LIFETIME_SECONDS = 3 * 24 * 60 * 60; // 3 days (shorter = stolen token dies sooner)
 
     private final byte[] secret;
 

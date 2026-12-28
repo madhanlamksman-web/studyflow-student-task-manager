@@ -293,11 +293,13 @@ public class PortalService {
                 : FileNames.sanitize(file.getOriginalFilename(), "Document");
         if (docName.length() > 150) docName = docName.substring(0, 150);
         try {
+            byte[] bytes = file.getBytes();
+            FileSignatures.requireMatches(bytes, type);
             StudentDocument doc = new StudentDocument();
             doc.setName(docName);
             doc.setContentType(type);
             doc.setSizeBytes(file.getSize());
-            doc.setData(file.getBytes());
+            doc.setData(bytes);
             doc.setOwner(account);
             StudentDocument saved = documents.save(doc);
             return new Dtos.DocumentDto(saved.getId(), saved.getName(), saved.getContentType(),
@@ -909,7 +911,9 @@ public class PortalService {
             }
             FileNames.requireExtensionMatchesType(file.getOriginalFilename(), type);
             try {
-                sub.setFileData(file.getBytes());
+                byte[] bytes = file.getBytes();
+                FileSignatures.requireMatches(bytes, type);
+                sub.setFileData(bytes);
             } catch (IOException e) {
                 throw new ApiExceptions.BadRequest("Could not read the uploaded file. Please try again.");
             }

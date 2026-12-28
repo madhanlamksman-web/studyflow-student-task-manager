@@ -125,6 +125,7 @@ public class QuestionBankService {
         } catch (IOException e) {
             throw new ApiExceptions.BadRequest("Could not read the uploaded file. Please try again.");
         }
+        FileSignatures.requireMatches(bytes, type);
         // Duplicate detection: exact same file already in the bank -> 409.
         String hash = sha256(bytes);
         papers.findFirstByFileHashAndStatusNot(hash, QuestionPaper.Status.REJECTED)
