@@ -43,6 +43,7 @@ public class AuthService {
     private final LoginRateLimiter rateLimiter;
     private final SlidingWindowRateLimiter slidingLimiter;
     private final PasswordResetTokenRepository resetTokens;
+    private final PasswordResetMailService passwordResetMail;
 
     /** Max new accounts per IP per hour (bot / fake-account protection). */
     @Value("${app.rate-limit.register-per-hour:5}")
@@ -61,7 +62,8 @@ public class AuthService {
                        PasswordEncoder passwordEncoder, JwtService jwtService,
                        ActivityService activity, LoginRateLimiter rateLimiter,
                        SlidingWindowRateLimiter slidingLimiter,
-                       PasswordResetTokenRepository resetTokens) {
+                       PasswordResetTokenRepository resetTokens,
+                       PasswordResetMailService passwordResetMail) {
         this.students = students;
         this.subjects = subjects;
         this.passwordEncoder = passwordEncoder;
@@ -70,6 +72,7 @@ public class AuthService {
         this.rateLimiter = rateLimiter;
         this.slidingLimiter = slidingLimiter;
         this.resetTokens = resetTokens;
+        this.passwordResetMail = passwordResetMail;
     }
 
     @Transactional
@@ -152,9 +155,11 @@ public class AuthService {
      * Password reset request. Always returns the same generic message so
      * attackers cannot probe which emails exist. The raw token is NEVER
      * returned by the API and only its SHA-256 hash is stored.
-     * Delivery limitation: StudyFlow has no email service yet, so the reset
-     * link is written to the server log for the owner/admin to share with the
-     * user through a trusted channel. Connect an email provider to automate.
+     * The reset link is emailed to the account address through Gmail SMTP
+     * (see PasswordResetMailService). The raw token/link is never logged.
+     * If mail is not configured or sending fails, the same generic message
+     * is still returned so the response never reveals whether the account
+     * exists or whether an email was sent.
      */
     @Transactional
     public Dtos.MessageResponse forgotPassword(String emailRaw) {
@@ -172,11 +177,14 @@ public class AuthService {
             String token = Base64.getUrlEncoder().withoutPadding().encodeToString(raw);
             resetTokens.save(new PasswordResetToken(student, sha256(token),
                     Instant.now().plus(Duration.ofHours(1))));
-            log.info("Password reset link for {}: /?resetToken={} (valid 1 hour)", email, token);
+            // Email the link to the account owner. Failures are handled
+            // inside the mail service (warning log, no token) and never
+            // change the generic response below.
+            passwordResetMail.sendPasswordResetEmail(student.getEmail(), token);
         });
         return new Dtos.MessageResponse(
-                "If an account exists for this email, a password reset link has been created. "
-                        + "Please contact the StudyFlow admin to receive it (email delivery is not set up yet).");
+                "If an account exists for this email, a password reset link has been sent to it. "
+                        + "Please check your email inbox and spam folder. The link expires in 1 hour.");
     }
 
     @Transactional

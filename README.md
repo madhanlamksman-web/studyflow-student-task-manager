@@ -146,6 +146,10 @@ Secrets are **never** hardcoded. Copy [`.env.example`](.env.example) to
 | `JWT_SECRET` | *(random per run)* | Login-token secret, 32+ chars. Set it in production |
 | `PORT` | `8080` | Website port |
 | `JPA_DDL_AUTO` | `update` | Hibernate table management |
+| `MAIL_USERNAME` | *(empty)* | Gmail address that sends password-reset emails |
+| `MAIL_PASSWORD` | *(empty)* | Google **App Password** for that Gmail (never the normal password) |
+| `MAIL_FROM` | *(MAIL_USERNAME)* | Optional sender address for reset emails |
+| `APP_BASE_URL` | `https://studyflow-student-task-manager-1.onrender.com` | Public site URL used in the reset link |
 
 See [`src/main/resources/application.properties`](src/main/resources/application.properties).
 
@@ -338,7 +342,7 @@ and downloadable. Teacher verification and student-upload admin moderation uncha
 ## AI OCR, rate limiting, password reset (local, pending deploy approval)
 - **AI OCR Read** (manual button on scanned papers): Gemini vision via existing AI key, max 5 OCR attempts/user/day, files ≤5MB for OCR. Usage counts against the Gemini quota/billing of the configured key — not promised free; no paid billing is enabled by this code. Original PDFs are preserved unchanged.
 - **Login rate limiting:** 5 failed attempts per email+IP → 15-minute lock (429), in-memory (resets on restart), no permanent lockout.
-- **Password reset:** hashed single-use token, 1-hour expiry, anti-enumeration generic response. No email service yet: reset link is written to the server log for the admin to share via a trusted channel.
+- **Password reset:** hashed single-use token, 1-hour expiry, anti-enumeration generic response. The reset link is emailed to the account owner via Gmail SMTP when `MAIL_USERNAME` + `MAIL_PASSWORD` (Google App Password) are set in the hosting dashboard; the raw token is never logged or returned by the API.
 - **Paper upload limit:** 10 MB (frontend, backend validation and multipart config aligned; hosting request limit must allow ≥11MB).
 
 
