@@ -41,6 +41,16 @@ class UiPolishTest {
         // Login failure must stay visible: finally must not call
         // setAuthMode (it clears authError), and a stale token must
         // not turn a login 401 into a silent session-expired loop.
+        // AI paper finder buttons must have visible text in dark mode:
+        // explicit background + colour, not inherited white-on-white.
+        assertThat(css).contains(".ai-paper-card .qb-actions button")
+                .contains("background: var(--primary); color: #fff");
+        // Subject is typable with suggestions, not a fixed dropdown.
+        assertThat(html).contains("id=\"taskSubject\" type=\"text\"")
+                .contains("list=\"subjectSuggestions\"")
+                .doesNotContain("<select id=\"taskSubject\"");
+        assertThat(js).contains("commonSubjects").contains("'French'")
+                .contains("api('/api/subjects'");
         assertThat(js).contains("publicAuth")
                 .doesNotContain("setBusy($('authSubmit'), false); setAuthMode");
     }

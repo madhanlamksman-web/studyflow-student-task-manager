@@ -306,12 +306,15 @@ function renderChrome(today) {
     .map((s) => `<option value="${s.id}">${escapeHtml(s.name)}</option>`).join('');
   subjectSelect.value = state.filters.subjectId;
 
-  const prevSubject = $('taskSubject').value;
-  $('taskSubject').innerHTML = state.subjects
-    .map((s) => `<option value="${s.id}">${escapeHtml(s.name)}</option>`).join('');
-  if (prevSubject && state.subjects.some((s) => String(s.id) === String(prevSubject))) {
-    $('taskSubject').value = prevSubject;
-  }
+  // Subject is typable (e.g. French): suggestions = own subjects + common
+  // ones. A new typed name creates the subject when the task is saved.
+  const commonSubjects = ['Chemistry', 'Computer Science', 'English', 'Mathematics',
+    'Physics', 'Biology', 'French', 'Hindi', 'History', 'Geography', 'Tamil',
+    'Social Science', 'Accountancy', 'Economics', 'Business Studies'];
+  const suggestionNames = [...new Set([
+    ...state.subjects.map((s) => s.name), ...commonSubjects])];
+  $('subjectSuggestions').innerHTML = suggestionNames
+    .map((name) => `<option value="${escapeHtml(name)}"></option>`).join('');
 
   $('subjectChips').innerHTML = [
     `<button type="button" class="chip ${state.filters.subjectId === 'all' ? 'active' : ''}" data-chip-subject="all">All subjects</button>`,
@@ -979,16 +982,11 @@ async function logout() {
 }
 
 function openTaskModal(task = null, presetDate = null) {
-  if (!state.subjects.length) {
-    toast('Add a subject first — click Manage beside Subjects.');
-    openSubjectsModal();
-    return;
-  }
   $('modalTitle').textContent = task ? 'Edit task' : 'Add task';
   $('saveTaskBtn').textContent = task ? 'Save changes' : 'Save task';
   $('taskId').value = task ? task.id : '';
   $('taskTitle').value = task ? task.title : '';
-  $('taskSubject').value = task ? task.subjectId : state.subjects[0].id;
+  $('taskSubject').value = task ? (task.subjectName || '') : '';
   $('taskDue').value = task ? task.dueDate : (presetDate || todayStr());
   $('taskPriority').value = task ? task.priority : 'MEDIUM';
   $('taskStatus').value = task ? task.status : 'PENDING';
@@ -1002,18 +1000,32 @@ async function handleTaskSubmit(event) {
   event.preventDefault();
   if ($('saveTaskBtn').disabled) return;
   const id = $('taskId').value;
+  const subjectName = $('taskSubject').value.trim();
   const payload = {
     title: $('taskTitle').value.trim(),
     description: $('taskNotes').value.trim(),
     dueDate: $('taskDue').value,
     priority: $('taskPriority').value,
     status: $('taskStatus').value,
-    subjectId: Number($('taskSubject').value)
+    subjectId: null
   };
   if (!payload.title) { $('formError').textContent = 'Please enter a task title.'; return; }
+  if (!subjectName) { $('formError').textContent = 'Please type a subject.'; return; }
   if (!payload.dueDate) { $('formError').textContent = 'Please choose a due date.'; return; }
   setBusy($('saveTaskBtn'), true, 'Saving…');
   try {
+    // Typed subject: reuse own subject if it exists, else create it.
+    const existing = state.subjects.find(
+      (s) => s.name.toLowerCase() === subjectName.toLowerCase());
+    if (existing) {
+      payload.subjectId = existing.id;
+    } else {
+      const created = await api('/api/subjects', {
+        method: 'POST',
+        body: JSON.stringify({ name: subjectName, color: '#5b5bd6' })
+      });
+      payload.subjectId = created.id;
+    }
     if (id) {
       await api(`/api/tasks/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
       toast('Task updated');

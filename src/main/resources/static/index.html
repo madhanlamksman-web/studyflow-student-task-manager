@@ -456,7 +456,7 @@
           <form id="markForm" class="portal-form">
             <input type="hidden" id="markId" />
             <label>Subject
-              <input id="markSubject" type="text" maxlength="100" placeholder="" required />
+              <input id="markSubject" type="text" list="subjectSuggestions" autocomplete="off" maxlength="100" placeholder="" required />
             </label>
             <label>Semester
               <input id="markSemester" type="number" min="1" max="12" value="1" required />
@@ -542,7 +542,7 @@
               <input id="className" type="text" maxlength="100" placeholder="" required />
             </label>
             <label>Subject
-              <input id="classSubject" type="text" maxlength="100" placeholder="" />
+              <input id="classSubject" type="text" list="subjectSuggestions" autocomplete="off" maxlength="100" placeholder="" />
             </label>
             <div class="portal-form-actions">
               <button class="btn btn-primary" type="submit">Create class</button>
@@ -653,7 +653,7 @@
               <input id="assignmentTitle" type="text" maxlength="150" placeholder="" required />
             </label>
             <label>Subject
-              <input id="assignmentSubject" type="text" maxlength="100" placeholder="" />
+              <input id="assignmentSubject" type="text" list="subjectSuggestions" autocomplete="off" maxlength="100" placeholder="" />
             </label>
             <label>Due date
               <input id="assignmentDue" type="date" />
@@ -697,7 +697,7 @@
               <select id="teacherMarkStudent" required></select>
             </label>
             <label>Subject *
-              <input id="teacherMarkSubject" type="text" maxlength="100" placeholder="" required />
+              <input id="teacherMarkSubject" type="text" list="subjectSuggestions" autocomplete="off" maxlength="100" placeholder="" required />
             </label>
             <label>Semester *
               <input id="teacherMarkSemester" type="number" min="1" max="12" value="1" required />
@@ -1069,7 +1069,8 @@
         </label>
         <div class="form-grid">
           <label>Subject *
-            <select id="taskSubject" required></select>
+            <input id="taskSubject" type="text" list="subjectSuggestions" maxlength="60" placeholder="" autocomplete="off" required />
+            <datalist id="subjectSuggestions"></datalist>
           </label>
           <label>Due date *
             <input id="taskDue" type="date" required />
