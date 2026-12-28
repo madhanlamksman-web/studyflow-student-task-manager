@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /actuator/
+
+Sitemap: https://studyflow-student-task-manager-1.onrender.com/sitemap.xml
