@@ -499,6 +499,13 @@ body.dark .pill.low { background: #12351f; color: #bbf7d0; }
 }
 .portal-table th { color: var(--muted); font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; }
 .portal-table .row-actions { display: flex; gap: .4rem; flex-wrap: wrap; }
+.portal-table td input, .portal-table td select {
+  width: 100%; min-width: 64px; padding: .45rem .5rem; border-radius: 8px;
+  border: 1px solid var(--border); background: var(--surface); color: var(--text);
+  font: inherit;
+}
+.portal-table td input[data-f="semester"], .portal-table td input[data-f="credits"] { min-width: 56px; }
+.portal-table td input[data-f="subjectName"] { min-width: 130px; }
 .attendance-row, .submission-row {
   display: flex; align-items: center; gap: .8rem; padding: .6rem .8rem;
   background: var(--surface-2); border-radius: 12px; flex-wrap: wrap;

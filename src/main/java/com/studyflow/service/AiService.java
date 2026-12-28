@@ -517,6 +517,30 @@ public class AiService {
     }
 
     /**
+     * Read an Anna University result sheet with Gemini vision and return
+     * ONLY a JSON array of rows. The caller validates every row and the
+     * student corrects them before anything is saved. The file is not stored.
+     */
+    public OcrResult extractResultSheet(byte[] data, String mimeType) {
+        if (!isConfigured()) return new OcrResult(null, "Gemini AI is not configured on the server");
+        if (data == null || data.length == 0) return new OcrResult(null, "the uploaded file is empty");
+        return geminiVision(
+                "This is an Anna University student result sheet. Extract every subject row "
+                + "exactly as printed. Reply with ONLY a JSON array, no other text, in this shape: "
+                + "[{\"semester\":2,\"subjectCode\":\"CS3251\",\"subjectName\":\"Programming in C\","
+                + "\"grade\":\"A+\",\"result\":\"PASS\"}]. "
+                + "semester is a number. subjectCode is the printed course code. "
+                + "subjectName is the printed subject name, or empty if not printed. "
+                + "grade is one of O, A+, A, B+, B, C, U, RA exactly as printed. "
+                + "result is PASS or FAIL as printed. "
+                + "Do not invent rows, codes or grades. Skip header rows. "
+                + "If a value is unreadable, skip that row. "
+                + "Never include the student's name, register number or any personal detail.",
+                data, mimeType == null ? "application/pdf" : mimeType,
+                0, 4096, false, "result sheet extract");
+    }
+
+    /**
      * One Gemini vision call (inlineData). Used by OCR (temperature 0,
      * exact extraction) and photo explanation (temperature 0.7, with the
      * study-assistant system prompt). Always logs HTTP status; empty

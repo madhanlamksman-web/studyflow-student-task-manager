@@ -207,7 +207,7 @@ const VIEW_TITLES = { dashboard: 'Dashboard', tasks: 'All tasks', calendar: 'Cal
 const ROLE_VIEWS = {
   STUDENT: ['dashboard', 'tasks', 'calendar', 'progress', 'ai', 'questionbank', 'student'],
   TEACHER: ['dashboard', 'teacher', 'ai', 'questionbank'],
-  ADMIN: ['dashboard', 'admin', 'ai', 'questionbank']
+  ADMIN: ['dashboard', 'admin', 'ai', 'questionbank', 'progress']
 };
 // First page after login/register: the role's own portal.
 function landingView() {
@@ -532,6 +532,7 @@ function switchView(view) {
   render();
   window.scrollTo({ top: 0, behavior: 'smooth' });
   if (view === 'student') loadStudentPortal().catch((e) => toast(e.message));
+  if (view === 'progress') loadAuCgpa().catch((e) => toast(e.message));
   if (view === 'teacher') loadTeacherPortal().catch((e) => toast(e.message));
   if (view === 'admin') loadAdmin().catch((e) => toast(e.message));
   if (view === 'questionbank') loadQuestionBank().catch((e) => toast(e.message));
@@ -1501,6 +1502,158 @@ function emptyRow(cols, text) {
   return `<tr><td colspan="${cols}" class="muted">${escapeHtml(text)}</td></tr>`;
 }
 
+/* ---------- Anna University result-sheet CGPA ---------- */
+
+let auEditRows = null; // rows being checked/corrected, not yet saved
+
+async function loadAuCgpa() {
+  const role = (state.student && state.student.role) || 'STUDENT';
+  if (role === 'TEACHER') return;
+  renderAuCgpa(await api('/api/student/result-sheet'));
+}
+
+function renderAuCgpa(summary) {
+  $('auCgpaBadge').textContent = summary.entries.length
+    ? `CGPA ${summary.cgpa.toFixed(2)}` : 'CGPA —';
+  $('auSemesterGpas').innerHTML = summary.semesterGpas.length
+    ? summary.semesterGpas.map((s) =>
+        `<span class="chip">Semester ${s.semester} GPA <strong>${s.gpa.toFixed(2)}</strong></span>`).join('')
+      + `<span class="chip">Total credits <strong>${fmtNum(summary.totalCredits)}</strong></span>`
+    : '';
+  $('auResultTable').innerHTML = `
+    <thead><tr><th>Sem</th><th>Subject code</th><th>Subject</th><th>Grade</th>
+    <th>Result</th><th>Credit</th><th></th></tr></thead>
+    <tbody>${summary.entries.length ? summary.entries.map((r) => `
+      <tr>
+        <td data-label="Sem">${r.semester}</td>
+        <td data-label="Subject code"><strong>${escapeHtml(r.subjectCode)}</strong></td>
+        <td data-label="Subject">${escapeHtml(r.subjectName || '—')}</td>
+        <td data-label="Grade">${escapeHtml(r.grade)} (${r.gradePoints})</td>
+        <td data-label="Result">${escapeHtml(r.result)}</td>
+        <td data-label="Credit">${fmtNum(r.credits)}</td>
+        <td><button class="small-btn danger" type="button" data-delete-result="${r.id}">Delete</button></td>
+      </tr>`).join('') : emptyRow(7, 'No result rows saved yet. Upload your result sheet above.')}
+    </tbody>`;
+}
+
+function auGradeOptions(selected) {
+  return ['', 'O', 'A+', 'A', 'B+', 'B', 'C', 'U', 'RA'].map((g) =>
+    `<option value="${g}"${g === selected ? ' selected' : ''}>${g || 'Grade'}</option>`).join('');
+}
+
+function renderAuEditRows() {
+  const box = $('resultEditBox');
+  if (!auEditRows || !auEditRows.length) { box.innerHTML = ''; return; }
+  box.innerHTML = `
+    <p class="muted"><strong>Check and correct these rows.</strong> Empty credit means credit is not
+      known — please type it. Nothing is saved until you press Save.</p>
+    <div class="table-wrap"><table class="portal-table">
+      <thead><tr><th>Sem</th><th>Subject code</th><th>Subject name</th><th>Grade</th><th>Credit</th><th></th></tr></thead>
+      <tbody>${auEditRows.map((r, i) => `
+        <tr data-result-row="${i}">
+          <td data-label="Sem"><input data-f="semester" type="number" min="1" max="12" value="${r.semester ?? ''}" aria-label="Semester" /></td>
+          <td data-label="Subject code"><input data-f="subjectCode" type="text" maxlength="20" value="${escapeHtml(r.subjectCode || '')}" aria-label="Subject code" /></td>
+          <td data-label="Subject name"><input data-f="subjectName" type="text" maxlength="120" value="${escapeHtml(r.subjectName || '')}" aria-label="Subject name" /></td>
+          <td data-label="Grade"><select data-f="grade" aria-label="Grade">${auGradeOptions(r.grade || '')}</select></td>
+          <td data-label="Credit"><input data-f="credits" type="number" min="0.5" max="10" step="0.5" value="${r.credits ?? ''}" aria-label="Credit" /></td>
+          <td><button class="small-btn danger" type="button" data-remove-result-row="${i}">Remove</button></td>
+        </tr>`).join('')}
+      </tbody>
+    </table></div>
+    <p class="muted" id="auPreview"></p>
+    <div class="portal-form-actions">
+      <button class="btn btn-ghost" id="resultAddRowBtn2" type="button">+ Add one more subject</button>
+      <button class="btn btn-primary" id="resultSaveBtn" type="button">Save and calculate CGPA</button>
+      <button class="btn btn-ghost" id="resultCancelBtn" type="button">Cancel</button>
+    </div>`;
+  updateAuPreview();
+}
+
+function collectAuRows() {
+  return [...document.querySelectorAll('[data-result-row]')].map((tr) => ({
+    semester: tr.querySelector('[data-f="semester"]').value === ''
+      ? null : Number(tr.querySelector('[data-f="semester"]').value),
+    subjectCode: tr.querySelector('[data-f="subjectCode"]').value.trim().toUpperCase(),
+    subjectName: tr.querySelector('[data-f="subjectName"]').value.trim() || null,
+    grade: tr.querySelector('[data-f="grade"]').value,
+    credits: tr.querySelector('[data-f="credits"]').value === ''
+      ? null : Number(tr.querySelector('[data-f="credits"]').value)
+  }));
+}
+
+function updateAuPreview() {
+  const el = document.getElementById('auPreview');
+  if (!el) return;
+  const points = { O: 10, 'A+': 9, A: 8, 'B+': 7, B: 6, C: 5, U: 0, RA: 0 };
+  const rows = collectAuRows().filter((r) => r.credits && r.grade in points);
+  if (!rows.length) { el.textContent = ''; return; }
+  const credits = rows.reduce((s, r) => s + r.credits, 0);
+  const gpa = rows.reduce((s, r) => s + points[r.grade] * r.credits, 0) / credits;
+  el.textContent = `Preview for these rows only: GPA ${gpa.toFixed(2)} (${fmtNum(credits)} credits). `
+    + 'Saved CGPA also includes your earlier saved semesters.';
+}
+
+async function handleResultSheetSubmit(event) {
+  event.preventDefault();
+  $('resultSheetError').textContent = '';
+  const file = $('resultSheetFile').files[0];
+  if (!file) { $('resultSheetError').textContent = 'Please choose your result sheet photo or PDF first.'; return; }
+  if (file.size > 5 * 1024 * 1024) {
+    $('resultSheetError').textContent = 'File is too large. Please upload a file under 5 MB.';
+    return;
+  }
+  const btn = $('resultSheetReadBtn');
+  btn.disabled = true;
+  btn.textContent = 'AI is reading…';
+  try {
+    const form = new FormData();
+    form.append('file', file);
+    const response = await fetch('/api/student/result-sheet/extract', {
+      method: 'POST',
+      headers: state.token ? { Authorization: `Bearer ${state.token}` } : {},
+      body: form
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || 'Reading failed. Please try again.');
+    $('resultSheetMessage').textContent = data.message || '';
+    auEditRows = data.rows && data.rows.length ? data.rows : null;
+    renderAuEditRows();
+    if (!auEditRows) toast('No rows read. You can add subjects yourself.');
+  } catch (e) {
+    $('resultSheetError').textContent = e.message;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Read my result sheet';
+  }
+}
+
+function addAuRow() {
+  auEditRows = collectAuRowsSafe();
+  auEditRows.push({ semester: '', subjectCode: '', subjectName: '', grade: '', credits: '' });
+  renderAuEditRows();
+}
+
+function collectAuRowsSafe() {
+  return document.querySelector('[data-result-row]') ? collectAuRows() : (auEditRows || []);
+}
+
+async function saveAuRows() {
+  $('resultSheetError').textContent = '';
+  try {
+    const summary = await api('/api/student/result-sheet/save', {
+      method: 'POST',
+      body: JSON.stringify({ rows: collectAuRows() })
+    });
+    auEditRows = null;
+    renderAuEditRows();
+    $('resultSheetMessage').textContent = 'Saved. Your semester GPA and CGPA are below.';
+    renderAuCgpa(summary);
+    toast('Result saved');
+  } catch (e) {
+    $('resultSheetError').textContent = e.message;
+  }
+}
+
 /* ---------- Student tab ---------- */
 
 async function loadStudentPortal() {
@@ -2446,6 +2599,34 @@ function bindPortalEvents() {
       if (!response.ok) throw new Error(body.error || 'Submission failed. Please try again.');
       toast('Assignment submitted');
       await loadStudentPortal();
+    } catch (e) { toast(e.message); }
+  });
+
+  $('resultSheetForm').addEventListener('submit', handleResultSheetSubmit);
+  $('resultAddRowBtn').addEventListener('click', addAuRow);
+  $('resultEditBox').addEventListener('input', updateAuPreview);
+  $('resultEditBox').addEventListener('click', async (event) => {
+    if (event.target.closest('#resultSaveBtn')) { await saveAuRows(); return; }
+    if (event.target.closest('#resultAddRowBtn2')) { addAuRow(); return; }
+    if (event.target.closest('#resultCancelBtn')) {
+      auEditRows = null; renderAuEditRows();
+      $('resultSheetMessage').textContent = '';
+      return;
+    }
+    const remove = event.target.closest('[data-remove-result-row]');
+    if (remove) {
+      auEditRows = collectAuRows();
+      auEditRows.splice(Number(remove.dataset.removeResultRow), 1);
+      if (!auEditRows.length) auEditRows = null;
+      renderAuEditRows();
+    }
+  });
+  $('auResultTable').addEventListener('click', async (event) => {
+    const del = event.target.closest('[data-delete-result]');
+    if (!del) return;
+    try {
+      renderAuCgpa(await api(`/api/student/result-sheet/${del.dataset.deleteResult}`, { method: 'DELETE' }));
+      toast('Row deleted');
     } catch (e) { toast(e.message); }
   });
 

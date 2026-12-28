@@ -66,6 +66,7 @@ public class AccountDeletionService {
                 + "or s.rosterStudent.teacher.id = :id or lower(s.rosterStudent.email) = lower(:email)", id, email);
         delete("delete from AttendanceRecord a where a.teacher.id = :id "
                 + "or a.rosterStudent.teacher.id = :id or lower(a.rosterStudent.email) = lower(:email)", id, email);
+        delete("delete from ResultEntry r where r.owner.id = :id", id, email);
         delete("delete from MarkRecord m where m.owner.id = :id "
                 + "or m.rosterStudent.teacher.id = :id or lower(m.rosterStudent.email) = lower(:email)", id, email);
         delete("delete from ClassMembership c where c.student.id = :id "

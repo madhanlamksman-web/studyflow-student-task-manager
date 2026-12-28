@@ -598,4 +598,26 @@ public final class Dtos {
 
     public record CollectorBatchRequest(java.util.List<Long> ids) {
     }
+
+    /* ---------------- Anna University result-sheet CGPA ---------------- */
+
+    /** One editable result row. credits is null when not known yet. */
+    public record ResultRowDto(Long id, int semester, String subjectCode, String subjectName,
+                               String grade, String result, Double credits,
+                               boolean creditKnown, int gradePoints) {
+    }
+
+    public record ResultExtractResponse(List<ResultRowDto> rows, String message, boolean aiPowered) {
+    }
+
+    public record ResultRowInput(Integer semester, String subjectCode, String subjectName,
+                                 String grade, Double credits) {
+    }
+
+    public record ResultSaveRequest(List<ResultRowInput> rows) {
+    }
+
+    public record ResultSummary(List<ResultRowDto> entries, List<SemesterGpa> semesterGpas,
+                                double cgpa, double totalCredits) {
+    }
 }
