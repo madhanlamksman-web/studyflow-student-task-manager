@@ -15,6 +15,8 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Anna University result-sheet CGPA. Login required (SecurityConfig);
@@ -36,13 +38,27 @@ public class CgpaController {
         return cgpa.summary(JwtAuthFilter.currentStudentId());
     }
 
-    /** AI-read a result sheet photo/PDF into editable rows. Saves nothing. */
+    /**
+     * AI-read one or many result sheet photos/PDFs (field "files", or the
+     * older single "file") into merged editable rows. Saves nothing.
+     */
     @PostMapping(value = "/extract", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public Dtos.ResultExtractResponse extract(@RequestParam("file") MultipartFile file)
+    public Dtos.ResultExtractResponse extract(
+            @RequestParam(value = "files", required = false) List<MultipartFile> files,
+            @RequestParam(value = "file", required = false) MultipartFile file)
             throws IOException {
-        return cgpa.extract(JwtAuthFilter.currentStudentId(),
-                file == null ? null : file.getBytes(),
-                file == null ? null : file.getContentType());
+        List<CgpaService.UploadFile> uploads = new ArrayList<>();
+        if (files != null) {
+            for (MultipartFile f : files) {
+                if (f != null && !f.isEmpty()) {
+                    uploads.add(new CgpaService.UploadFile(f.getBytes(), f.getContentType()));
+                }
+            }
+        }
+        if (uploads.isEmpty() && file != null && !file.isEmpty()) {
+            uploads.add(new CgpaService.UploadFile(file.getBytes(), file.getContentType()));
+        }
+        return cgpa.extractMultiple(JwtAuthFilter.currentStudentId(), uploads);
     }
 
     /** Save the rows after the student checked and corrected them. */

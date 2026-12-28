@@ -38,15 +38,17 @@ import java.util.regex.Pattern;
  * Credits: the result sheet does not print credits. Known B.E. CSE
  * Regulation 2021 subject codes are prefilled from the curriculum list
  * below, but the value stays editable and the student must confirm it.
- * Unknown codes get NO guessed credit — the student types it, and saving
- * is blocked until every row has a credit.
+ * Other codes get the standard Regulation 2021 pattern credit (elective 3,
+ * lab 1.5/2, theory 3, mandatory 0). Every credit stays editable and the
+ * student confirms it before saving.
  */
 @Service
 public class CgpaService {
 
     static final int MAX_FILE_BYTES = 5 * 1024 * 1024;
-    static final int MAX_ROWS = 60;
-    static final int MAX_EXTRACT_PER_DAY = 10;
+    static final int MAX_ROWS = 100;
+    static final int MAX_FILES = 8;
+    static final int MAX_EXTRACT_PER_DAY = 20;
     private static final Set<String> GRADES = Set.of("O", "A+", "A", "B+", "B", "C", "U", "RA");
     private static final Pattern CODE = Pattern.compile("(?=.*[A-Z])(?=.*\\d)[A-Z0-9]{4,10}");
     private static final Set<String> FILE_TYPES = Set.of(
@@ -68,6 +70,7 @@ public class CgpaService {
         m.put("GE3152", 1.0); m.put("GE3171", 2.0); m.put("BS3171", 2.0);
         m.put("GE3172", 1.0);
         // Semester 2
+        m.put("GE3272", 2.0); // Communication Laboratory / Foreign Language
         m.put("HS3251", 2.0); m.put("HS3252", 2.0); m.put("MA3251", 4.0);
         m.put("PH3256", 3.0); m.put("BE3251", 3.0); m.put("GE3251", 4.0);
         m.put("CS3251", 3.0); m.put("GE3252", 1.0); m.put("GE3271", 2.0);
@@ -89,6 +92,12 @@ public class CgpaService {
         m.put("GE3791", 2.0); m.put("CS3711", 2.0);
         // Semester 8
         m.put("CS3811", 10.0);
+        // Non-credit mandatory / induction courses shown on result sheets.
+        // They must not change GPA/CGPA, so credit is exactly 0.
+        m.put("NMT113", 0.0); m.put("IP3151", 0.0);
+        // Common related-branch core subjects (Regulation 2021)
+        m.put("AD3491", 3.0); m.put("CB3591", 3.0);
+        m.put("IT3501", 3.0); m.put("IT3511", 2.0);
         return Map.copyOf(m);
     }
 
@@ -146,55 +155,124 @@ public class CgpaService {
         return KNOWN_CREDITS.get(subjectCode.trim().toUpperCase());
     }
 
+    /**
+     * Best-known Regulation 2021 credit for codes not in the exact list.
+     * Professional/open electives carry 3 credits in the curriculum;
+     * laboratory codes ending 11/61/81 are usually 1.5 and 71/72 are 2;
+     * mandatory/induction courses are non-credit; other theory subjects
+     * are usually 3 (mathematics 4). Always shown editable for the
+     * student to confirm before saving — never hidden or locked.
+     */
+    public static Double autoCredit(String subjectCode) {
+        if (subjectCode == null) return null;
+        String code = subjectCode.trim().toUpperCase().replaceAll("[\\s-]", "");
+        Double exact = KNOWN_CREDITS.get(code);
+        if (exact != null) return exact;
+        if (!CODE.matcher(code).matches()) return null;
+        if (code.startsWith("NM") || code.startsWith("MC") || code.startsWith("IP")) return 0.0;
+        if (code.matches("CCS3\\d\\d") || code.matches("CCW3\\d\\d")
+                || code.matches("O[A-Z]{2}3\\d\\d")) return 3.0; // electives
+        if (code.endsWith("11") || code.endsWith("61") || code.endsWith("81")) return 1.5; // labs
+        if (code.endsWith("71") || code.endsWith("72")) return 2.0; // labs
+        if (code.startsWith("MA")) return 4.0;
+        if (code.startsWith("HS")) return 2.0;
+        return 3.0; // standard theory subject
+    }
+
     /* ---------------- extraction ---------------- */
 
     /**
      * Read a result sheet with Gemini vision. Returns editable rows only;
      * saves nothing. The file is checked by magic bytes and never stored.
      */
+    public record UploadFile(byte[] data, String mimeType) {}
+
     public Dtos.ResultExtractResponse extract(Long accountId, byte[] data, String mimeType) {
+        return extractMultiple(accountId, List.of(new UploadFile(data, mimeType)));
+    }
+
+    /**
+     * Read up to {@value #MAX_FILES} result sheet photos/PDFs (for example
+     * one photo per semester), merge all rows and remove duplicates by
+     * semester + subject code. If the same subject appears again in a
+     * later photo (arrear cleared), the later row wins.
+     */
+    public Dtos.ResultExtractResponse extractMultiple(Long accountId, List<UploadFile> files) {
         requireOwnAccount(accountId);
-        if (data == null || data.length == 0) {
+        if (files == null || files.isEmpty()) {
             throw new ApiExceptions.BadRequest("Please choose your result sheet photo or PDF first.");
         }
-        if (data.length > MAX_FILE_BYTES) {
-            throw new ApiExceptions.BadRequest("File is too large. Please upload a file under 5 MB.");
-        }
-        String mime = mimeType == null ? "" : mimeType.toLowerCase().trim();
-        if (!FILE_TYPES.contains(mime) || !FileSignatures.matches(data, mime)) {
+        if (files.size() > MAX_FILES) {
             throw new ApiExceptions.BadRequest(
-                    "Only a real PNG, JPG, WebP photo or PDF result sheet is supported.");
+                    "Please upload at most " + MAX_FILES + " result sheet photos at a time.");
         }
+        for (UploadFile f : files) validateFile(f);
         if (!ai.isConfigured()) {
             return new Dtos.ResultExtractResponse(List.of(),
                     "AI reading is not available right now. You can still add rows yourself below.",
                     false);
         }
-        if (!limiter.tryAcquire("result-extract|" + accountId + "|" + LocalDate.now(),
-                MAX_EXTRACT_PER_DAY, Duration.ofDays(2))) {
-            throw new ApiExceptions.TooManyRequests(
-                    "You have used today's result sheet reading limit (" + MAX_EXTRACT_PER_DAY
-                            + "). Please add rows yourself, or try tomorrow.");
+        for (int i = 0; i < files.size(); i++) {
+            if (!limiter.tryAcquire("result-extract|" + accountId + "|" + LocalDate.now(),
+                    MAX_EXTRACT_PER_DAY, Duration.ofDays(2))) {
+                throw new ApiExceptions.TooManyRequests(
+                        "You have used today's result sheet reading limit (" + MAX_EXTRACT_PER_DAY
+                                + " photos). Please add rows yourself, or try tomorrow.");
+            }
         }
-        AiService.OcrResult result = ai.extractResultSheet(data, mime);
-        if (!result.hasText()) {
-            return new Dtos.ResultExtractResponse(List.of(),
-                    "AI could not read this file. Please upload a clear photo, or add rows yourself below.",
-                    false);
+        List<List<Dtos.ResultRowDto>> perFile = new ArrayList<>();
+        int unread = 0;
+        for (UploadFile f : files) {
+            AiService.OcrResult result = ai.extractResultSheet(f.data(),
+                    f.mimeType().toLowerCase().trim());
+            List<Dtos.ResultRowDto> rows = result.hasText() ? parseExtracted(result.text()) : List.of();
+            if (rows.isEmpty()) unread++;
+            perFile.add(rows);
         }
-        List<Dtos.ResultRowDto> rows = parseExtracted(result.text());
+        List<Dtos.ResultRowDto> rows = mergeRows(perFile);
         if (rows.isEmpty()) {
             return new Dtos.ResultExtractResponse(List.of(),
-                    "No subject rows were found in this file. Please check it is your result sheet, "
+                    "No subject rows were found. Please check the photos are your result sheets, "
                             + "or add rows yourself below.", false);
         }
-        long unknown = rows.stream().filter(r -> !r.creditKnown()).count();
-        String message = "AI read " + rows.size() + " subject(s). Please check every row and correct "
-                + "any wrong semester, code or grade before saving."
-                + (unknown > 0
-                        ? " Credit is not known for " + unknown + " subject(s) — please type the credit."
-                        : " Credits are filled from the CSE Regulation 2021 list — please confirm them.");
+        long estimated = rows.stream().filter(r -> !r.creditKnown()).count();
+        String message = "AI read " + rows.size() + " subject(s) from " + files.size()
+                + " photo(s). Please check every row and correct any wrong semester, code, "
+                + "grade or credit before saving. Credits are filled automatically"
+                + (estimated > 0 ? " (" + estimated + " from the standard Anna University pattern"
+                        + " — please confirm those)" : " from the CSE Regulation 2021 list")
+                + "."
+                + (unread > 0 ? " " + unread + " photo(s) could not be read — please add those"
+                        + " subjects yourself or upload a clearer photo." : "");
         return new Dtos.ResultExtractResponse(rows, message, true);
+    }
+
+    private static void validateFile(UploadFile f) {
+        if (f == null || f.data() == null || f.data().length == 0) {
+            throw new ApiExceptions.BadRequest("Please choose your result sheet photo or PDF first.");
+        }
+        if (f.data().length > MAX_FILE_BYTES) {
+            throw new ApiExceptions.BadRequest("One file is too large. Each photo must be under 5 MB.");
+        }
+        String mime = f.mimeType() == null ? "" : f.mimeType().toLowerCase().trim();
+        if (!FILE_TYPES.contains(mime) || !FileSignatures.matches(f.data(), mime)) {
+            throw new ApiExceptions.BadRequest(
+                    "Only real PNG, JPG, WebP photos or PDF result sheets are supported.");
+        }
+    }
+
+    /** Merge rows from several photos; later photo wins on duplicates. */
+    public static List<Dtos.ResultRowDto> mergeRows(List<List<Dtos.ResultRowDto>> perFile) {
+        Map<String, Dtos.ResultRowDto> merged = new LinkedHashMap<>();
+        for (List<Dtos.ResultRowDto> rows : perFile) {
+            for (Dtos.ResultRowDto r : rows) {
+                merged.put(r.semester() + "|" + r.subjectCode(), r);
+            }
+        }
+        List<Dtos.ResultRowDto> out = new ArrayList<>(merged.values());
+        out.sort(Comparator.comparingInt(Dtos.ResultRowDto::semester)
+                .thenComparing(Dtos.ResultRowDto::subjectCode));
+        return out.size() > MAX_ROWS ? out.subList(0, MAX_ROWS) : out;
     }
 
     /**
@@ -246,9 +324,10 @@ public class CgpaService {
         if (!GRADES.contains(cleanGrade)) return null;
         String cleanName = name == null || name.isBlank() ? null
                 : name.trim().substring(0, Math.min(120, name.trim().length()));
-        Double credit = knownCredit(cleanCode);
+        Double exact = knownCredit(cleanCode);
+        Double credit = exact != null ? exact : autoCredit(cleanCode);
         return new Dtos.ResultRowDto(null, semester, cleanCode, cleanName, cleanGrade,
-                isPass(cleanGrade) ? "PASS" : "FAIL", credit, credit != null, gradePoints(cleanGrade));
+                isPass(cleanGrade) ? "PASS" : "FAIL", credit, exact != null, gradePoints(cleanGrade));
     }
 
     /* ---------------- save / list / delete ---------------- */
@@ -329,9 +408,9 @@ public class CgpaService {
                     "Please type the credit for " + code + ". CGPA cannot be calculated without it.");
         }
         double c = in.credits();
-        if (c < 0.5 || c > 10 || Math.abs(c * 2 - Math.rint(c * 2)) > 0.001) {
+        if (c < 0 || c > 10 || Math.abs(c * 2 - Math.rint(c * 2)) > 0.001) {
             throw new ApiExceptions.BadRequest(
-                    "Credit for " + code + " must be between 0.5 and 10, like 1, 1.5, 2, 3 or 4.");
+                    "Credit for " + code + " must be between 0 and 10, like 0, 1, 1.5, 2, 3 or 4.");
         }
     }
 

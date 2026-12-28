@@ -1505,6 +1505,48 @@ function emptyRow(cols, text) {
 /* ---------- Anna University result-sheet CGPA ---------- */
 
 let auEditRows = null; // rows being checked/corrected, not yet saved
+let auChosenFiles = []; // result sheet photos chosen, up to 8
+
+const AU_KNOWN_CREDITS = {
+  HS3151: 3, HS3152: 3, MA3151: 4, PH3151: 3, CY3151: 3, GE3151: 3, GE3152: 1,
+  GE3171: 2, BS3171: 2, GE3172: 1, HS3251: 2, HS3252: 2, MA3251: 4, PH3256: 3,
+  BE3251: 3, GE3251: 4, CS3251: 3, GE3252: 1, GE3271: 2, CS3271: 2, GE3272: 2,
+  MA3354: 4, CS3351: 4, CS3352: 3, CS3301: 3, CS3391: 3, CS3311: 1.5,
+  CS3381: 1.5, CS3361: 2, GE3361: 1, CS3452: 3, CS3491: 4, CS3492: 3,
+  CS3401: 4, CS3451: 3, GE3451: 2, CS3461: 1.5, CS3481: 1.5, CS3591: 4,
+  CS3501: 4, CB3491: 3, CS3551: 3, CCS356: 4, CS3691: 4, GE3791: 2,
+  CS3711: 2, CS3811: 10, NMT113: 0, IP3151: 0, AD3491: 3, CB3591: 3,
+  IT3501: 3, IT3511: 2
+};
+
+/** Automatic Anna University credit, same rules as the server. Editable. */
+function auCreditFor(codeRaw) {
+  const code = String(codeRaw || '').trim().toUpperCase().replace(/[\s-]/g, '');
+  if (code in AU_KNOWN_CREDITS) return AU_KNOWN_CREDITS[code];
+  if (!/^(?=.*[A-Z])(?=.*\d)[A-Z0-9]{4,10}$/.test(code)) return '';
+  if (/^(NM|MC|IP)/.test(code)) return 0;
+  if (/^CCS3\d\d$/.test(code) || /^CCW3\d\d$/.test(code) || /^O[A-Z]{2}3\d\d$/.test(code)) return 3;
+  if (/(11|61|81)$/.test(code)) return 1.5;
+  if (/(71|72)$/.test(code)) return 2;
+  if (code.startsWith('MA')) return 4;
+  if (code.startsWith('HS')) return 2;
+  return 3;
+}
+
+function renderAuChosenFiles() {
+  $('resultSheetChosen').innerHTML = auChosenFiles.map((f, i) =>
+    `<span class="chip">${escapeHtml(f.name)} <button class="small-btn danger" type="button" data-remove-result-file="${i}">Remove</button></span>`).join('')
+    + (auChosenFiles.length ? `<span class="chip"><strong>${auChosenFiles.length}</strong> photo(s) selected</span>` : '');
+}
+
+function addAuFiles(fileList) {
+  for (const f of fileList) {
+    if (auChosenFiles.length >= 8) { toast('Maximum 8 photos at a time'); break; }
+    if (f.size > 5 * 1024 * 1024) { toast(`${f.name} is too large (under 5 MB)`); continue; }
+    auChosenFiles.push(f);
+  }
+  renderAuChosenFiles();
+}
 
 async function loadAuCgpa() {
   const role = (state.student && state.student.role) || 'STUDENT';
@@ -1545,8 +1587,8 @@ function renderAuEditRows() {
   const box = $('resultEditBox');
   if (!auEditRows || !auEditRows.length) { box.innerHTML = ''; return; }
   box.innerHTML = `
-    <p class="muted"><strong>Check and correct these rows.</strong> Empty credit means credit is not
-      known — please type it. Nothing is saved until you press Save.</p>
+    <p class="muted"><strong>Check and correct these rows.</strong> Credit is filled automatically
+      for every subject — please confirm it. Nothing is saved until you press Save.</p>
     <div class="table-wrap"><table class="portal-table">
       <thead><tr><th>Sem</th><th>Subject code</th><th>Subject name</th><th>Grade</th><th>Credit</th><th></th></tr></thead>
       <tbody>${auEditRows.map((r, i) => `
@@ -1555,7 +1597,7 @@ function renderAuEditRows() {
           <td data-label="Subject code"><input data-f="subjectCode" type="text" maxlength="20" value="${escapeHtml(r.subjectCode || '')}" aria-label="Subject code" /></td>
           <td data-label="Subject name"><input data-f="subjectName" type="text" maxlength="120" value="${escapeHtml(r.subjectName || '')}" aria-label="Subject name" /></td>
           <td data-label="Grade"><select data-f="grade" aria-label="Grade">${auGradeOptions(r.grade || '')}</select></td>
-          <td data-label="Credit"><input data-f="credits" type="number" min="0.5" max="10" step="0.5" value="${r.credits ?? ''}" aria-label="Credit" /></td>
+          <td data-label="Credit"><input data-f="credits" type="number" min="0" max="10" step="0.5" value="${r.credits ?? auCreditFor(r.subjectCode)}" aria-label="Credit" /></td>
           <td><button class="small-btn danger" type="button" data-remove-result-row="${i}">Remove</button></td>
         </tr>`).join('')}
       </tbody>
@@ -1596,18 +1638,19 @@ function updateAuPreview() {
 async function handleResultSheetSubmit(event) {
   event.preventDefault();
   $('resultSheetError').textContent = '';
-  const file = $('resultSheetFile').files[0];
-  if (!file) { $('resultSheetError').textContent = 'Please choose your result sheet photo or PDF first.'; return; }
-  if (file.size > 5 * 1024 * 1024) {
-    $('resultSheetError').textContent = 'File is too large. Please upload a file under 5 MB.';
+  if (!auChosenFiles.length && $('resultSheetFile').files.length) {
+    addAuFiles($('resultSheetFile').files);
+  }
+  if (!auChosenFiles.length) {
+    $('resultSheetError').textContent = 'Please choose your result sheet photos or PDFs first.';
     return;
   }
   const btn = $('resultSheetReadBtn');
   btn.disabled = true;
-  btn.textContent = 'AI is reading…';
+  btn.textContent = `AI is reading ${auChosenFiles.length} photo(s)…`;
   try {
     const form = new FormData();
-    form.append('file', file);
+    auChosenFiles.forEach((f) => form.append('files', f));
     const response = await fetch('/api/student/result-sheet/extract', {
       method: 'POST',
       headers: state.token ? { Authorization: `Bearer ${state.token}` } : {},
@@ -1616,14 +1659,24 @@ async function handleResultSheetSubmit(event) {
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || 'Reading failed. Please try again.');
     $('resultSheetMessage').textContent = data.message || '';
-    auEditRows = data.rows && data.rows.length ? data.rows : null;
+    const fresh = data.rows || [];
+    if (fresh.length) {
+      // Merge with rows already on screen; new photo wins on same sem+code.
+      const merged = new Map();
+      collectAuRowsSafe().forEach((r) => {
+        if (r.subjectCode) merged.set(`${r.semester}|${r.subjectCode}`, r);
+      });
+      fresh.forEach((r) => merged.set(`${r.semester}|${r.subjectCode}`, r));
+      auEditRows = [...merged.values()].sort((a, b) =>
+        (a.semester - b.semester) || String(a.subjectCode).localeCompare(String(b.subjectCode)));
+    }
     renderAuEditRows();
-    if (!auEditRows) toast('No rows read. You can add subjects yourself.');
+    if (!fresh.length) toast('No rows read. You can add subjects yourself.');
   } catch (e) {
     $('resultSheetError').textContent = e.message;
   } finally {
     btn.disabled = false;
-    btn.textContent = 'Read my result sheet';
+    btn.textContent = 'Read my result sheets';
   }
 }
 
@@ -2603,6 +2656,22 @@ function bindPortalEvents() {
   });
 
   $('resultSheetForm').addEventListener('submit', handleResultSheetSubmit);
+  $('resultSheetFile').addEventListener('change', (e) => { addAuFiles(e.target.files); e.target.value = ''; });
+  $('resultAddPhotoBtn').addEventListener('click', () => $('resultSheetFile').click());
+  $('resultSheetChosen').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-remove-result-file]');
+    if (!b) return;
+    auChosenFiles.splice(Number(b.dataset.removeResultFile), 1);
+    renderAuChosenFiles();
+  });
+  $('resultEditBox').addEventListener('change', (e) => {
+    if (!e.target.matches('[data-f="subjectCode"]')) return;
+    const tr = e.target.closest('[data-result-row]');
+    const credit = tr.querySelector('[data-f="credits"]');
+    const auto = auCreditFor(e.target.value);
+    if (auto !== '') credit.value = auto;
+    updateAuPreview();
+  });
   $('resultAddRowBtn').addEventListener('click', addAuRow);
   $('resultEditBox').addEventListener('input', updateAuPreview);
   $('resultEditBox').addEventListener('click', async (event) => {

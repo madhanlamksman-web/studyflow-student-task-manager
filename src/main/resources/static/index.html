@@ -328,14 +328,17 @@
             grade and result. Check every row, correct any mistake, then save.
             Grade points: O = 10, A+ = 9, A = 8, B+ = 7, B = 6, C = 5, U/RA = 0.
             A failed subject counts 0 points but its credit still counts until you pass it.
-            Credit is filled only for known CSE Regulation 2021 subjects — please confirm it.
-            If credit is empty, type it yourself. Your file is read by AI and not saved.</p>
+            You can add many photos together, for example one photo for each semester.
+            Credit is filled automatically for every subject — please confirm it.
+            Your photos are read by AI and not saved.</p>
           <form id="resultSheetForm" class="portal-form">
-            <label>Result sheet photo or PDF *
-              <input id="resultSheetFile" type="file" accept="image/png,image/jpeg,image/webp,application/pdf" required />
+            <label>Result sheet photos or PDFs *
+              <input id="resultSheetFile" type="file" multiple accept="image/png,image/jpeg,image/webp,application/pdf" />
             </label>
+            <div id="resultSheetChosen" class="chips"></div>
             <div class="portal-form-actions">
-              <button class="btn btn-primary" id="resultSheetReadBtn" type="submit">Read my result sheet</button>
+              <button class="btn btn-ghost" id="resultAddPhotoBtn" type="button">+ Add more photos</button>
+              <button class="btn btn-primary" id="resultSheetReadBtn" type="submit">Read my result sheets</button>
               <button class="btn btn-ghost" id="resultAddRowBtn" type="button">+ Add subject myself</button>
             </div>
           </form>

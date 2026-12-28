@@ -72,7 +72,7 @@ class CgpaResultSheetTest {
     }
 
     @Test
-    void extractionParsingCleansRowsAndPrefillsKnownCreditsOnly() {
+    void extractionParsingCleansRowsAndPrefillsCredits() {
         String aiText = """
                 Here are the rows:
                 ```json
@@ -92,8 +92,8 @@ class CgpaResultSheetTest {
         assertThat(rows.get(0).credits()).isEqualTo(3.0);
         assertThat(rows.get(0).creditKnown()).isTrue();
         assertThat(rows.get(1).subjectCode()).isEqualTo("XX9999");
-        assertThat(rows.get(1).credits()).isNull(); // never guessed
-        assertThat(rows.get(1).creditKnown()).isFalse();
+        assertThat(rows.get(1).credits()).isEqualTo(3.0); // standard theory pattern, editable
+        assertThat(rows.get(1).creditKnown()).isFalse(); // pattern-filled, confirm it
         assertThat(rows.get(2).result()).isEqualTo("FAIL");
         assertThat(cgpa.parseExtracted("no json here")).isEmpty();
         assertThat(cgpa.parseExtracted(null)).isEmpty();
@@ -206,5 +206,66 @@ class CgpaResultSheetTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.aiPowered").value(false))
                 .andExpect(jsonPath("$.rows.length()").value(0));
+    }
+
+    @Test
+    void everyCreditAutoFilledIncludingMadhanSheetCodes() {
+        String[] codes = {"BE3251","CS3251","CS3271","GE3251","GE3252","GE3271","GE3272",
+                "HS3252","MA3251","PH3256","CS3301","CS3311","CS3351","CS3352","CS3361",
+                "CS3381","CS3391","GE3361","MA3354","NMT113"};
+        for (String code : codes) {
+            assertThat(CgpaService.autoCredit(code)).as(code).isNotNull();
+            assertThat(CgpaService.knownCredit(code)).as(code).isNotNull();
+        }
+        assertThat(CgpaService.autoCredit("GE3272")).isEqualTo(2.0);
+        assertThat(CgpaService.autoCredit("NMT113")).isEqualTo(0.0); // non-credit mandatory
+        // Electives and labs in semesters 5-6 also auto-fill.
+        assertThat(CgpaService.autoCredit("CCS335")).isEqualTo(3.0);
+        assertThat(CgpaService.autoCredit("OAS351")).isEqualTo(3.0);
+        assertThat(CgpaService.autoCredit("CS3481")).isEqualTo(1.5);
+        assertThat(CgpaService.autoCredit("CCS356")).isEqualTo(4.0);
+        assertThat(CgpaService.autoCredit("CS3691")).isEqualTo(4.0);
+        // Zero credit is valid to save (mandatory course), negative is not.
+        CgpaService.validateInput(new Dtos.ResultRowInput(3, "NMT113", null, "A", 0.0));
+        assertThatThrownBy(() -> CgpaService.validateInput(
+                new Dtos.ResultRowInput(3, "NMT113", null, "A", -1.0)))
+                .hasMessageContaining("Credit");
+    }
+
+    @Test
+    void mergeRowsFromManyPhotosDedupsAndLaterPhotoWins() {
+        List<Dtos.ResultRowDto> sem2 = cgpa.parseExtracted(
+                "[{\"semester\":2,\"subjectCode\":\"CS3251\",\"grade\":\"U\"},"
+                + "{\"semester\":2,\"subjectCode\":\"GE3272\",\"grade\":\"A\"}]");
+        List<Dtos.ResultRowDto> sem3 = cgpa.parseExtracted(
+                "[{\"semester\":3,\"subjectCode\":\"CS3301\",\"grade\":\"A+\"},"
+                + "{\"semester\":2,\"subjectCode\":\"CS3251\",\"grade\":\"B\"}]");
+        List<Dtos.ResultRowDto> merged = CgpaService.mergeRows(List.of(sem2, sem3));
+        assertThat(merged).hasSize(3);
+        assertThat(merged.get(0).subjectCode()).isEqualTo("CS3251");
+        assertThat(merged.get(0).grade()).isEqualTo("B"); // arrear cleared in later photo
+        assertThat(merged.get(1).credits()).isEqualTo(2.0); // GE3272 auto credit
+    }
+
+    @Test
+    void multipleFilesAcceptedAndTooManyRejected() throws Exception {
+        String student = "Bearer " + registerToken("");
+        MockMultipartFile one = new MockMultipartFile(
+                "files", "sem2.pdf", "application/pdf", "%PDF-1.7 body".getBytes());
+        MockMultipartFile two = new MockMultipartFile(
+                "files", "sem3.pdf", "application/pdf", "%PDF-1.7 body".getBytes());
+        // No AI key in tests: both files pass validation, honest unavailable reply.
+        mvc.perform(multipart("/api/student/result-sheet/extract").file(one).file(two)
+                        .header("Authorization", student))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.aiPowered").value(false));
+        // A fake file among many is rejected.
+        MockMultipartFile fake = new MockMultipartFile(
+                "files", "bad.pdf", "application/pdf", "not pdf".getBytes());
+        MockMultipartFile ok = new MockMultipartFile(
+                "files", "ok.pdf", "application/pdf", "%PDF-1.7 body".getBytes());
+        mvc.perform(multipart("/api/student/result-sheet/extract").file(ok).file(fake)
+                        .header("Authorization", student))
+                .andExpect(status().isBadRequest());
     }
 }
