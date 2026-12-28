@@ -2,14 +2,16 @@
 FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /app
 COPY pom.xml .
-RUN mvn -q -DskipTests dependency:go-offline
+# Retry once: Maven Central downloads occasionally fail on the free
+# builder, which previously failed whole deploys for good commits.
+RUN mvn -DskipTests dependency:go-offline || mvn -DskipTests dependency:go-offline
 COPY src ./src
 # Generate PWA PNG icons (192/512) from the icon design at build time,
 # so they exist in the deployed app even though binary files are not
 # carried by the text-only GitHub snapshot upload.
 COPY scripts/GenerateIcons.java ./scripts/GenerateIcons.java
 RUN java scripts/GenerateIcons.java src/main/resources/static
-RUN mvn -q -DskipTests package
+RUN mvn -DskipTests package || mvn -DskipTests package
 
 # ---- Run stage: small JRE image ----
 FROM eclipse-temurin:21-jre
